@@ -1,0 +1,83 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+  alias(libs.plugins.android.application)
+  alias(libs.plugins.compose.compiler)
+}
+
+android {
+  namespace = "io.github.danilyanich.catmerge"
+  // Compose 1.13 needs at least API 37.1 to compile against.
+  compileSdk {
+    version = release(37) {
+      minorApiLevel = 2
+    }
+  }
+
+  defaultConfig {
+    applicationId = "io.github.danilyanich.catmerge"
+    minSdk = 26
+    // The tablet runs Android 16 (API 36).
+    targetSdk = 36
+    versionCode = 1
+    versionName = "1.0"
+  }
+
+  buildTypes {
+    debug {
+      // A test build installs next to the real game and never replaces it.
+      applicationIdSuffix = ".debug"
+    }
+    release {
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+  }
+
+  buildFeatures {
+    compose = true
+    aidl = false
+    buildConfig = false
+    shaders = false
+  }
+
+  packaging {
+    resources {
+      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+  }
+
+  lint {
+    // The tablet runs API 36, so the app targets API 36 on purpose.
+    disable += "OldTargetApi"
+    // AGP and Gradle stay pinned to the tested pair: AGP 9.5.x with its default Gradle 9.6.0.
+    disable += "AndroidGradlePluginVersion"
+  }
+}
+
+kotlin {
+  compilerOptions {
+    jvmTarget = JvmTarget.JVM_17
+  }
+}
+
+dependencies {
+  implementation(platform(libs.androidx.compose.bom))
+
+  implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+  implementation(libs.androidx.compose.ui)
+  implementation(libs.androidx.compose.ui.tooling.preview)
+  implementation(libs.androidx.compose.material3)
+  debugImplementation(libs.androidx.compose.ui.tooling)
+
+  testImplementation(libs.junit)
+}

@@ -1,0 +1,15 @@
+package io.github.danilyanich.catmerge.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+/** Warm wall of the cozy room behind the box. Keep in sync with `room_wall` in colors.xml. */
+val RoomWall = Color(0xFFFCEBD5)
+
+/** Cardboard of the box that holds the cats. */
+val Cardboard = Color(0xFFD9A066)
+
+/** Yarn, used for the danger line and for highlights. */
+val Yarn = Color(0xFFE5677B)
+
+/** Dark brown for outlines, icons, and numbers. */
+val Ink = Color(0xFF4A3A2E)

@@ -1,0 +1,4 @@
+<resources>
+    <!-- The test build shows its own name, so it is easy to tell apart from the real game. -->
+    <string name="app_name">Cat Merge (dev)</string>
+</resources>

@@ -1,0 +1,34 @@
+package io.github.danilyanich.catmerge
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import io.github.danilyanich.catmerge.ui.PlaceholderScreen
+import io.github.danilyanich.catmerge.ui.theme.CatMergeTheme
+
+class MainActivity : ComponentActivity() {
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    hideSystemBars()
+    setContent { CatMergeTheme { PlaceholderScreen() } }
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    // Dialogs, the notification shade, and app switches can bring the bars back.
+    if (hasFocus) hideSystemBars()
+  }
+
+  /** Immersive mode: a swipe from the edge shows the system bars for a moment. */
+  private fun hideSystemBars() {
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    controller.hide(WindowInsetsCompat.Type.systemBars())
+  }
+}

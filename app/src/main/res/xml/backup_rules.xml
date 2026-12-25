@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Backup rules for Android 11 and lower.
+    The app keeps only the best score, the settings, and a saved game,
+    so the backup includes all app data.
+-->
+<full-backup-content />
