@@ -1,7 +1,9 @@
 package io.github.danilyanich.catmerge.game
 
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
@@ -112,6 +114,20 @@ internal constructor(
     }
     // After a very slow frame, the game slows down for a moment instead of catching up.
     accumulator = if (steps == config.maxStepsPerUpdate) 0f else accumulator.coerceAtLeast(0f)
+  }
+
+  /**
+   * Height of the bottom of a cat of [radius] that falls straight down at [x], at the moment it first
+   * touches a cat or the floor. The guide line ends there. It ignores any rolling after the touch.
+   */
+  fun landingBottom(x: Float, radius: Float): Float {
+    var center = radius
+    for (cat in catsById.values) {
+      val reach = radius + cat.radius
+      val dx = abs(cat.x - x)
+      if (dx < reach) center = max(center, cat.y + sqrt(reach * reach - dx * dx))
+    }
+    return center - radius
   }
 
   /** Returns the events since the last call and forgets them. */

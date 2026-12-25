@@ -210,6 +210,19 @@ class GameEngineTest {
   }
 
   @Test
+  fun theLandingPointIsTheFloorOrTheFirstCatBelow() {
+    val engine = GameEngine(GameConfig(), seed = 14)
+    val held = CatTier.WHITE_KITTEN.radius
+    assertEquals(0f, engine.landingBottom(5f, held), 1e-6f)
+
+    engine.spawn(kitten, 5f, kitten.radius)
+    // Straight above the kitten, the falling cat lands on the kitten's top.
+    assertEquals(2 * kitten.radius, engine.landingBottom(5f, held), 1e-4f)
+    // Far enough to the side, it misses the kitten and lands on the floor.
+    assertEquals(0f, engine.landingBottom(5f + kitten.radius + held + 0.01f, held), 1e-6f)
+  }
+
+  @Test
   fun restartEmptiesTheBoxAndResetsTheScore() {
     val engine = GameEngine(GameConfig(), seed = 13)
     val r = kitten.radius

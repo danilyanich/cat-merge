@@ -7,7 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import io.github.danilyanich.catmerge.ui.PlaceholderScreen
+import io.github.danilyanich.catmerge.ui.game.GameScreen
 import io.github.danilyanich.catmerge.ui.theme.CatMergeTheme
 
 class MainActivity : ComponentActivity() {
@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     hideSystemBars()
-    setContent { CatMergeTheme { PlaceholderScreen() } }
+    setContent { CatMergeTheme { GameScreen() } }
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {

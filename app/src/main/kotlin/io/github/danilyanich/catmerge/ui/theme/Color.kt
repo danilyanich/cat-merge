@@ -8,6 +8,12 @@ val RoomWall = Color(0xFFFCEBD5)
 /** Cardboard of the box that holds the cats. */
 val Cardboard = Color(0xFFD9A066)
 
+/** Darker cardboard for edges. */
+val CardboardShadow = Color(0xFFB57F45)
+
+/** The inside of the box, a little darker than the room. */
+val BoxInside = Color(0xFFF3D9B5)
+
 /** Yarn, used for the danger line and for highlights. */
 val Yarn = Color(0xFFE5677B)
 
