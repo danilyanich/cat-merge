@@ -23,11 +23,11 @@ class GameEngineTest {
 
     val cat = engine.cats.single()
     assertEquals(held, cat.tier)
-    assertEquals(3f, cat.x, 1e-4f)
+    assertEquals("The drop lands within a few pixels of the aim", 3f, cat.x, 0.05f)
     assertEquals(engine.config.dropY, cat.y, 1e-4f)
     assertNull(engine.heldTier)
     assertFalse("No second drop during the cooldown", engine.drop())
-    assertEquals(listOf(GameEvent.Dropped(held, 3f)), engine.drainEvents())
+    assertEquals(listOf(GameEvent.Dropped(held, cat.x)), engine.drainEvents())
 
     engine.advance(engine.config.dropCooldownSeconds + 0.02f)
     assertEquals(next, engine.heldTier)
@@ -47,6 +47,20 @@ class GameEngineTest {
     assertEquals(held, landing.tier)
     assertTrue("Landing speed ${landing.speed}", landing.speed > 10f)
     assertEquals(0f, landing.y, 0.1f)
+  }
+
+  @Test
+  fun catsDroppedOnTheSameSpotToppleInsteadOfBalancingInATower() {
+    val engine = GameEngine(GameConfig(dangerLineY = 1000f), seed = 16)
+    repeat(12) {
+      engine.aim(5f)
+      engine.drop()
+      engine.advanceUntil { engine.heldTier != null }
+    }
+    engine.advance(3f)
+
+    val highest = engine.cats.maxOf { it.top }
+    assertTrue("The pile reaches $highest units, like a tower", highest < 7f)
   }
 
   @Test

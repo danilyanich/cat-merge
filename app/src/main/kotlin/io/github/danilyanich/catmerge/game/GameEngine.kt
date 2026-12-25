@@ -94,10 +94,14 @@ internal constructor(
   fun drop(): Boolean {
     if (phase != Phase.Playing) return false
     val tier = heldTier ?: return false
-    spawn(tier, aimX, config.dropY, Cat.Origin.Dropped)
+    // A tiny random offset breaks the perfect symmetry of the simulation: cats dropped on the same
+    // spot topple like a real pile instead of balancing in a tower.
+    val jitter = (random.nextFloat() * 2 - 1) * DROP_JITTER
+    val x = (aimX + jitter).coerceIn(tier.radius, config.boxWidth - tier.radius)
+    spawn(tier, x, config.dropY, Cat.Origin.Dropped)
     heldTier = null
     cooldown = config.dropCooldownSeconds
-    events += GameEvent.Dropped(tier, aimX)
+    events += GameEvent.Dropped(tier, x)
     return true
   }
 
@@ -353,5 +357,8 @@ internal constructor(
 
     /** A landing slows the fall by at least this much within one step (units per second). */
     const val LANDING_SPEED_CHANGE = 2f
+
+    /** Largest random sideways offset of a drop, in world units (a few pixels on the tablet). */
+    const val DROP_JITTER = 0.04f
   }
 }
