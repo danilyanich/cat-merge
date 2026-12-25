@@ -36,6 +36,9 @@ class Cat internal constructor(
   var restingSince: Double = Double.NaN
     internal set
 
+  /** Whether a dropped cat has hit something yet. */
+  internal var hasLanded = false
+
   // The state one physics step earlier, for smooth drawing between steps.
   internal var previousX = 0f
   internal var previousY = 0f

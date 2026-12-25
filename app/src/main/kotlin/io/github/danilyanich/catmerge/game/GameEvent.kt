@@ -4,6 +4,9 @@ package io.github.danilyanich.catmerge.game
 sealed interface GameEvent {
   data class Dropped(val tier: CatTier, val x: Float) : GameEvent
 
+  /** A dropped cat hit the pile or the floor for the first time, at [speed] units per second. */
+  data class Landed(val catId: Int, val tier: CatTier, val x: Float, val y: Float, val speed: Float) : GameEvent
+
   /** Two cats merged into the cat [catId] of level [tier]. */
   data class Merged(val catId: Int, val tier: CatTier, val x: Float, val y: Float, val points: Int) : GameEvent
 

@@ -198,6 +198,7 @@ internal constructor(
       cat.previousX = cat.x
       cat.previousY = cat.y
       cat.previousAngle = cat.angle
+      val fallSpeed = -cat.vy
       physics.read(cat.id, bodyState)
       cat.x = bodyState.x
       cat.y = bodyState.y
@@ -205,6 +206,13 @@ internal constructor(
       cat.vx = bodyState.vx
       cat.vy = bodyState.vy
       cat.angularVelocity = bodyState.angularVelocity
+      // In free fall the speed changes only a little per step; a sudden stop means the cat hit something.
+      if (cat.origin == Cat.Origin.Dropped && !cat.hasLanded && fallSpeed > LANDING_MIN_SPEED &&
+        bodyState.vy + fallSpeed > LANDING_SPEED_CHANGE
+      ) {
+        cat.hasLanded = true
+        events += GameEvent.Landed(cat.id, cat.tier, cat.x, cat.y - cat.radius, fallSpeed)
+      }
       val resting = hypot(cat.vx, cat.vy) < config.restingSpeed
       if (!resting) {
         cat.restingSince = Double.NaN
@@ -297,5 +305,11 @@ internal constructor(
 
     /** One microsecond. */
     const val STEP_TOLERANCE = 1e-6f
+
+    /** A landing needs a fall of at least this speed (units per second). */
+    const val LANDING_MIN_SPEED = 3f
+
+    /** A landing slows the fall by at least this much within one step (units per second). */
+    const val LANDING_SPEED_CHANGE = 2f
   }
 }

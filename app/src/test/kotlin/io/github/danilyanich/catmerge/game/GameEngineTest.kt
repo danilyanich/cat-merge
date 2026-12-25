@@ -35,6 +35,21 @@ class GameEngineTest {
   }
 
   @Test
+  fun aDroppedCatReportsItsFirstLandingOnce() {
+    val engine = GameEngine(GameConfig(), seed = 15)
+    val held = engine.heldTier!!
+    engine.aim(5f)
+    engine.drop()
+
+    engine.advance(2f)
+
+    val landing = engine.drainEvents().filterIsInstance<GameEvent.Landed>().single()
+    assertEquals(held, landing.tier)
+    assertTrue("Landing speed ${landing.speed}", landing.speed > 10f)
+    assertEquals(0f, landing.y, 0.1f)
+  }
+
+  @Test
   fun theAimKeepsTheHeldCatBetweenTheWalls() {
     val engine = GameEngine(GameConfig(), seed = 2)
     val radius = engine.heldTier!!.radius
