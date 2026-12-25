@@ -32,11 +32,14 @@ internal data class WorldFrame(val left: Float, val right: Float, val bottom: Fl
     /** Thickness of the cardboard walls and floor in world units. */
     const val WALL_THICKNESS = 0.5f
 
+    /** How far the open box flaps reach out beside the walls. */
+    private const val FLAP_REACH = 0.5f
+
     fun of(config: GameConfig): WorldFrame {
       val headroom = CatTier.SPAWNABLE.last().radius + 0.4f
       return WorldFrame(
-        left = -WALL_THICKNESS,
-        right = config.boxWidth + WALL_THICKNESS,
+        left = -WALL_THICKNESS - FLAP_REACH,
+        right = config.boxWidth + WALL_THICKNESS + FLAP_REACH,
         bottom = -WALL_THICKNESS,
         top = config.dropY + headroom,
       )

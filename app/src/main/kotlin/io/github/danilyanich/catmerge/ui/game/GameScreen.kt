@@ -38,6 +38,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameEngine
+import io.github.danilyanich.catmerge.ui.art.CatSprites
+import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.CatMergeTheme
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
@@ -96,6 +98,10 @@ internal fun GameScreenContent(
         }
       }
     val currentPhase by rememberUpdatedState(phase)
+    val sprites = remember { CatSprites() }
+
+    // The room and the box never move, so this layer does not redraw with every frame.
+    Canvas(Modifier.fillMaxSize()) { drawRoomAndBox(engine.config, layout) }
 
     Canvas(
       Modifier.fillMaxSize().pointerInput(layout) {
@@ -120,7 +126,7 @@ internal fun GameScreenContent(
       }
     ) {
       frame()
-      drawStage(engine, layout)
+      drawStage(engine, layout, sprites)
     }
 
     Hud(layout, score, nextTier)
@@ -163,10 +169,12 @@ private fun ScoreText(score: Int) {
 /** A round window that shows the cat that comes after the held cat. */
 @Composable
 private fun NextBubble(tier: CatTier) {
+  val sprites = remember { CatSprites() }
   Canvas(Modifier.size(120.dp).background(Color.White.copy(alpha = 0.6f), CircleShape)) {
-    // The biggest spawnable cat fills about 70 percent of the bubble.
-    val scale = size.minDimension * 0.35f / CatTier.SPAWNABLE.last().radius
-    drawPrototypeCat(tier, Offset(size.width / 2, size.height / 2), angle = 0f, scale = scale)
+    // Every cat stays big enough to recognize; bigger levels still look a bit bigger.
+    val growth = (tier.level - 1f) / (CatTier.SPAWNABLE.size - 1)
+    val radius = size.minDimension * 0.27f * (0.78f + 0.22f * growth)
+    drawCat(sprites, tier, Offset(size.width / 2, size.height * 0.55f), radius)
   }
 }
 
