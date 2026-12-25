@@ -6,13 +6,19 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import io.github.danilyanich.catmerge.audio.GameSounds
+import io.github.danilyanich.catmerge.audio.NoSounds
 import io.github.danilyanich.catmerge.game.GameEngine
 
 /**
  * Owns the engine, so a configuration change never resets the pile. Mirrors the values that the
- * HUD shows into Compose state; the stage redraws on every [frame].
+ * HUD shows into Compose state; the stage redraws on every [frame]. Game events go to the effects
+ * and to [sounds].
  */
-class GameViewModel(val engine: GameEngine = GameEngine()) : ViewModel() {
+class GameViewModel(
+  val engine: GameEngine = GameEngine(),
+  private val sounds: GameSounds = NoSounds,
+) : ViewModel() {
 
   /** Counts updates. The stage reads it while drawing, so it redraws after every update. */
   var frame by mutableLongStateOf(0L)
@@ -37,7 +43,10 @@ class GameViewModel(val engine: GameEngine = GameEngine()) : ViewModel() {
     val seconds = if (lastFrameNanos == 0L) 0f else (frameTimeNanos - lastFrameNanos) / NANOS_PER_SECOND
     lastFrameNanos = frameTimeNanos
     if (seconds > 0f) engine.update(seconds)
-    for (event in engine.drainEvents()) effects.onEvent(event, engine)
+    for (event in engine.drainEvents()) {
+      effects.onEvent(event, engine)
+      sounds.onEvent(event)
+    }
     effects.update(seconds.coerceIn(0f, MAX_EFFECT_STEP), engine)
     publish()
   }
@@ -59,6 +68,10 @@ class GameViewModel(val engine: GameEngine = GameEngine()) : ViewModel() {
     engine.restart()
     effects.clear()
     publish()
+  }
+
+  override fun onCleared() {
+    sounds.release()
   }
 
   private fun publish() {

@@ -1,5 +1,6 @@
 package io.github.danilyanich.catmerge
 
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,6 +15,8 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // The volume buttons change the media volume, which the game sounds use.
+    volumeControlStream = AudioManager.STREAM_MUSIC
     enableEdgeToEdge()
     hideSystemBars()
     setContent { CatMergeTheme { GameScreen() } }
