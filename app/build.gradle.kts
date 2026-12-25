@@ -79,5 +79,8 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   debugImplementation(libs.androidx.compose.ui.tooling)
 
+  // Pure-Java port of Box2D 2.2: no native code and no runtime dependencies.
+  implementation(libs.jbox2d)
+
   testImplementation(libs.junit)
 }

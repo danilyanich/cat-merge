@@ -1,0 +1,285 @@
+package io.github.danilyanich.catmerge.game
+
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.random.Random
+
+/**
+ * The rules of the game: aiming, dropping, merging, scoring, the next cat, the yarn-line warning,
+ * and the game over. The engine has no Android dependencies, so JVM tests cover it fully.
+ *
+ * The engine is not thread-safe. The UI calls it from the main thread only.
+ */
+class GameEngine
+internal constructor(
+  val config: GameConfig,
+  seed: Long,
+  private val physics: CatPhysics,
+) {
+
+  constructor(
+    config: GameConfig = GameConfig(),
+    seed: Long = System.nanoTime(),
+  ) : this(config, seed, JBox2dPhysics(config))
+
+  enum class Phase {
+    Playing,
+    GameOver,
+  }
+
+  private val random = Random(seed)
+  private val catsById = LinkedHashMap<Int, Cat>()
+  private val events = ArrayList<GameEvent>()
+  private val bodyState = BodyState()
+  private var nextCatId = 1
+  private var accumulator = 0f
+  private var cooldown = 0f
+  private var warningElapsed = 0f
+
+  /** Every cat in the box, in the order of appearance. */
+  val cats: Collection<Cat>
+    get() = catsById.values
+
+  var phase: Phase = Phase.Playing
+    private set
+
+  var score: Int = 0
+    private set
+
+  /** Simulated seconds since the start of the game. */
+  var time: Double = 0.0
+    private set
+
+  /** The cat in the dropper, or null during the cooldown after a drop. */
+  var heldTier: CatTier? = null
+    private set
+
+  /** The cat that comes after [heldTier]. */
+  lateinit var nextTier: CatTier
+    private set
+
+  /** Horizontal position of the dropper. */
+  var aimX: Float = config.boxWidth / 2
+    private set
+
+  /** The biggest cat of this game so far. */
+  var biggestTier: CatTier? = null
+    private set
+
+  val isWarning: Boolean
+    get() = warningElapsed > 0f
+
+  /** 0 without a warning, 1 at the moment of the game over. */
+  val warningProgress: Float
+    get() = (warningElapsed / config.warningSeconds).coerceIn(0f, 1f)
+
+  /** How far the real time is past the last physics step, from 0 to 1. Drawing uses it to interpolate. */
+  val interpolation: Float
+    get() = (accumulator / config.stepSeconds).coerceIn(0f, 1f)
+
+  init {
+    resetDropper()
+  }
+
+  /** Moves the dropper. The held cat always stays between the walls. */
+  fun aim(x: Float) {
+    if (phase != Phase.Playing) return
+    val radius = (heldTier ?: nextTier).radius
+    aimX = x.coerceIn(radius, config.boxWidth - radius)
+  }
+
+  /** Drops the held cat at [aimX]. Returns false during the cooldown or after the game over. */
+  fun drop(): Boolean {
+    if (phase != Phase.Playing) return false
+    val tier = heldTier ?: return false
+    spawn(tier, aimX, config.dropY, Cat.Origin.Dropped)
+    heldTier = null
+    cooldown = config.dropCooldownSeconds
+    events += GameEvent.Dropped(tier, aimX)
+    return true
+  }
+
+  /** Advances the game by the real time of one frame, in fixed physics steps. */
+  fun update(frameSeconds: Float) {
+    if (phase != Phase.Playing) return
+    accumulator += frameSeconds.coerceIn(0f, MAX_FRAME_SECONDS)
+    var steps = 0
+    // The tolerance absorbs float rounding, so an exact 90 Hz frame always runs exactly 2 steps.
+    while (accumulator >= config.stepSeconds - STEP_TOLERANCE && steps < config.maxStepsPerUpdate) {
+      step()
+      accumulator -= config.stepSeconds
+      steps++
+    }
+    // After a very slow frame, the game slows down for a moment instead of catching up.
+    accumulator = if (steps == config.maxStepsPerUpdate) 0f else accumulator.coerceAtLeast(0f)
+  }
+
+  /** Returns the events since the last call and forgets them. */
+  fun drainEvents(): List<GameEvent> {
+    if (events.isEmpty()) return emptyList()
+    val drained = events.toList()
+    events.clear()
+    return drained
+  }
+
+  /** Empties the box and starts a new game. */
+  fun restart() {
+    physics.clear()
+    catsById.clear()
+    events.clear()
+    phase = Phase.Playing
+    score = 0
+    time = 0.0
+    accumulator = 0f
+    warningElapsed = 0f
+    biggestTier = null
+    aimX = config.boxWidth / 2
+    resetDropper()
+  }
+
+  /** One fixed physics step plus the rules that follow it. */
+  internal fun step() {
+    if (phase != Phase.Playing) return
+    physics.step(config.stepSeconds)
+    time += config.stepSeconds
+    syncCats()
+    processMerges()
+    updateCooldown()
+    updateWarning()
+  }
+
+  /** Puts a cat into the box. The rules use it for drops and merges; tests use it to build scenes. */
+  internal fun spawn(
+    tier: CatTier,
+    x: Float,
+    y: Float,
+    origin: Cat.Origin = Cat.Origin.Merged,
+    vx: Float = 0f,
+    vy: Float = 0f,
+  ): Cat {
+    val cat = Cat(nextCatId++, tier, time, origin)
+    cat.x = x
+    cat.y = y
+    cat.vx = vx
+    cat.vy = vy
+    cat.previousX = x
+    cat.previousY = y
+    physics.add(cat.id, tier.radius, x, y, vx, vy, angle = 0f, angularVelocity = 0f)
+    catsById[cat.id] = cat
+    return cat
+  }
+
+  private fun resetDropper() {
+    cooldown = 0f
+    heldTier = randomSpawnTier()
+    nextTier = randomSpawnTier()
+  }
+
+  private fun randomSpawnTier(): CatTier = CatTier.SPAWNABLE[random.pickWeighted(config.spawnWeights)]
+
+  private fun syncCats() {
+    for (cat in catsById.values) {
+      cat.previousX = cat.x
+      cat.previousY = cat.y
+      cat.previousAngle = cat.angle
+      physics.read(cat.id, bodyState)
+      cat.x = bodyState.x
+      cat.y = bodyState.y
+      cat.angle = bodyState.angle
+      cat.vx = bodyState.vx
+      cat.vy = bodyState.vy
+      cat.angularVelocity = bodyState.angularVelocity
+      val resting = hypot(cat.vx, cat.vy) < config.restingSpeed
+      if (!resting) {
+        cat.restingSince = Double.NaN
+      } else if (cat.restingSince.isNaN()) {
+        cat.restingSince = time
+      }
+    }
+  }
+
+  private fun processMerges() {
+    val pairs = physics.touchingPairs()
+    if (pairs.isEmpty()) return
+    val consumed = HashSet<Int>()
+    for ((idA, idB) in pairs) {
+      if (idA in consumed || idB in consumed) continue
+      val a = catsById[idA] ?: continue
+      val b = catsById[idB] ?: continue
+      if (a.tier != b.tier) continue
+      consumed += idA
+      consumed += idB
+      merge(a, b)
+    }
+  }
+
+  private fun merge(a: Cat, b: Cat) {
+    val x = (a.x + b.x) / 2
+    val y = (a.y + b.y) / 2
+    remove(a)
+    remove(b)
+
+    val merged = a.tier.next
+    if (merged == null) {
+      score += config.lionPairBonus
+      events += GameEvent.LionsVanished(x, y, config.lionPairBonus)
+      return
+    }
+
+    // The bigger cat appears between the two cats, pushed out of the walls and the floor at once.
+    val radius = merged.radius
+    val cat =
+      spawn(
+        tier = merged,
+        x = x.coerceIn(radius, config.boxWidth - radius),
+        y = max(y, radius),
+        vx = (a.vx + b.vx) / 2,
+        vy = (a.vy + b.vy) / 2,
+      )
+    score += merged.points
+    val biggest = biggestTier
+    if (biggest == null || merged > biggest) biggestTier = merged
+    events += GameEvent.Merged(cat.id, merged, cat.x, cat.y, merged.points)
+  }
+
+  private fun remove(cat: Cat) {
+    physics.remove(cat.id)
+    catsById.remove(cat.id)
+  }
+
+  private fun updateCooldown() {
+    if (heldTier != null) return
+    cooldown -= config.stepSeconds
+    if (cooldown <= 0f) {
+      heldTier = nextTier
+      nextTier = randomSpawnTier()
+      aim(aimX) // A bigger cat may need more room at the wall.
+    }
+  }
+
+  private fun updateWarning() {
+    val overLine = catsById.values.any { it.top > config.dangerLineY && !isInDropGrace(it) }
+    if (overLine) {
+      if (warningElapsed == 0f) events += GameEvent.WarningStarted
+      warningElapsed += config.stepSeconds
+      if (warningElapsed >= config.warningSeconds) {
+        phase = Phase.GameOver
+        events += GameEvent.GameOver(score)
+      }
+    } else if (warningElapsed > 0f) {
+      warningElapsed = 0f
+      events += GameEvent.WarningEnded
+    }
+  }
+
+  private fun isInDropGrace(cat: Cat): Boolean =
+    cat.origin == Cat.Origin.Dropped && time - cat.bornAt < config.freshDropGraceSeconds
+
+  private companion object {
+    /** Longer frames (for example after a pause) count as this long. */
+    const val MAX_FRAME_SECONDS = 0.1f
+
+    /** One microsecond. */
+    const val STEP_TOLERANCE = 1e-6f
+  }
+}

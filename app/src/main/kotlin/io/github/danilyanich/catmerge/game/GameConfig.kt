@@ -1,0 +1,52 @@
+package io.github.danilyanich.catmerge.game
+
+/**
+ * Tunable rules and physics values.
+ *
+ * World units: the floor of the box is at y = 0, the left wall at x = 0, and y points up.
+ */
+data class GameConfig(
+  /** Inner width of the box. */
+  val boxWidth: Float = 10f,
+  /** Height of the box rim above the floor. */
+  val boxHeight: Float = 12.5f,
+  /** Height of the yarn line. A cat whose top stays above it for [warningSeconds] ends the game. */
+  val dangerLineY: Float = 11f,
+  /** Height of the center of the cat in the dropper, above the rim. */
+  val dropY: Float = 13.8f,
+  /** Stronger than real gravity, because a 10-unit box should feel like a small cardboard box. */
+  val gravity: Float = 40f,
+  /** Time between a drop and the next cat in the dropper. */
+  val dropCooldownSeconds: Float = 0.5f,
+  /** A freshly dropped cat does not count for the yarn line during this time. */
+  val freshDropGraceSeconds: Float = 1f,
+  /** How long a cat may stay above the yarn line before the game ends. */
+  val warningSeconds: Float = 2f,
+  /** Relative chances of the five spawnable cats, from the smallest up. */
+  val spawnWeights: List<Int> = listOf(30, 25, 20, 15, 10),
+  /** 1/180 s divides both a 90 Hz frame (2 steps) and a 60 Hz frame (3 steps) evenly. */
+  val stepSeconds: Float = 1f / 180f,
+  /** Upper limit of physics steps per frame, so a slow frame never snowballs. */
+  val maxStepsPerUpdate: Int = 12,
+  val velocityIterations: Int = 8,
+  val positionIterations: Int = 3,
+  val friction: Float = 0.4f,
+  val restitution: Float = 0.15f,
+  val linearDamping: Float = 0.05f,
+  val angularDamping: Float = 0.2f,
+  /**
+   * Density = radius ^ densityExponent. With -1, the mass grows only linearly with the radius, so a
+   * lion weighs about 6 kittens instead of about 35. Box2D 2.x stacks stay stable with such ratios.
+   */
+  val densityExponent: Float = -1f,
+  /** Points when two lions leave the box together. */
+  val lionPairBonus: Int = 1000,
+  /** A cat slower than this (units per second) counts as resting. */
+  val restingSpeed: Float = 0.05f,
+) {
+  init {
+    require(spawnWeights.size == CatTier.SPAWNABLE.size) { "One spawn weight per spawnable cat" }
+    require(spawnWeights.all { it >= 0 } && spawnWeights.sum() > 0) { "Spawn weights must be positive" }
+    require(dropY - CatTier.SPAWNABLE.last().radius > boxHeight) { "The dropper must hang above the rim" }
+  }
+}
