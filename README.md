@@ -48,13 +48,41 @@ The Gradle wrapper downloads Gradle itself, so a separate Gradle install is not 
 | Release (the real game) | `io.github.danilyanich.catmerge` | Cat Merge |
 
 The test build installs next to the real game and never replaces it.
+To remove it from the tablet: `adb uninstall io.github.danilyanich.catmerge.debug`.
+
+## The real game: release builds
+
+Release builds are signed with a private key that stays outside Git:
+
+| File | Content |
+|---|---|
+| `keystore/cat-merge-release.jks` | The release key |
+| `keystore.properties` | The key path, the alias, and the passwords |
+
+Build and install the real game:
+
+```sh
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+**Back up both files** in a safe place, for example in a password manager. Android accepts an update
+only when it carries the same key as the installed game. Without the key, an update needs an
+uninstall first, and the uninstall deletes the best score and the saved game.
+
+On a new computer, copy both files back into the repository folder. Without `keystore.properties`,
+release builds stay unsigned.
 
 ## Project layout
 
 | Path | Content |
 |---|---|
-| `app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt` | The fullscreen activity |
-| `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/` | Compose screens and the theme |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/game/` | Game rules and JBox2D physics, pure Kotlin |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/` | Game screen, layout, effects, overlays, and the view model |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/` | The code-drawn cats and their sprite cache |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/audio/` | Synthesized sounds and the SoundPool player |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/data/` | Best score, sound setting, and the saved game |
+| `app/src/main/res/raw/` | The two meow recordings (sources in `CREDITS.md`) |
 | `app/src/test/kotlin/` | JVM unit tests |
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
 
