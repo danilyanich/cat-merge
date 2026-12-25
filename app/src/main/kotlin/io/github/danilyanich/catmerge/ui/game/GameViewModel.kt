@@ -27,13 +27,18 @@ class GameViewModel(val engine: GameEngine = GameEngine()) : ViewModel() {
   var phase by mutableStateOf(engine.phase)
     private set
 
+  /** Particles and landing squashes. */
+  internal val effects = Effects()
+
   private var lastFrameNanos = 0L
 
   /** Called once per display frame with the frame time from the frame clock. */
   fun onFrame(frameTimeNanos: Long) {
-    if (lastFrameNanos != 0L) engine.update((frameTimeNanos - lastFrameNanos) / NANOS_PER_SECOND)
+    val seconds = if (lastFrameNanos == 0L) 0f else (frameTimeNanos - lastFrameNanos) / NANOS_PER_SECOND
     lastFrameNanos = frameTimeNanos
-    engine.drainEvents() // Sounds and effects will consume these events.
+    if (seconds > 0f) engine.update(seconds)
+    for (event in engine.drainEvents()) effects.onEvent(event, engine)
+    effects.update(seconds.coerceIn(0f, MAX_EFFECT_STEP), engine)
     publish()
   }
 
@@ -52,6 +57,7 @@ class GameViewModel(val engine: GameEngine = GameEngine()) : ViewModel() {
 
   fun restart() {
     engine.restart()
+    effects.clear()
     publish()
   }
 
@@ -64,5 +70,8 @@ class GameViewModel(val engine: GameEngine = GameEngine()) : ViewModel() {
 
   private companion object {
     const val NANOS_PER_SECOND = 1_000_000_000f
+
+    /** Effects jump at most this far after a long pause. */
+    const val MAX_EFFECT_STEP = 0.1f
   }
 }

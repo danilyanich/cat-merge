@@ -51,6 +51,9 @@ internal class CatSprites {
  * Draws a whole cat: the body from [sprites] (or as vectors when [sprites] is null) and the face on top.
  *
  * @param angle rotation in radians, counterclockwise like the physics world.
+ * @param scaleX squash and stretch along the screen axes, independent of the rotation.
+ * @param pivotY the point that stays in place while scaling, in radii below the center: 0 for the
+ *   center (a pop), 1 for the bottom (a landing).
  */
 internal fun DrawScope.drawCat(
   sprites: CatSprites?,
@@ -59,9 +62,13 @@ internal fun DrawScope.drawCat(
   radius: Float,
   angle: Float = 0f,
   face: CatFace = CatFace.Idle,
+  scaleX: Float = 1f,
+  scaleY: Float = 1f,
+  pivotY: Float = 0f,
 ) {
   withTransform({
     translate(center.x, center.y)
+    if (scaleX != 1f || scaleY != 1f) scale(scaleX, scaleY, pivot = Offset(0f, pivotY * radius))
     // Compose rotates clockwise for positive degrees, because the screen y points down.
     rotate(-angle * RADIANS_TO_DEGREES, pivot = Offset.Zero)
   }) {

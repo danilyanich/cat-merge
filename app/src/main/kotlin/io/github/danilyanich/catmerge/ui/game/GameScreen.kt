@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameEngine
+import io.github.danilyanich.catmerge.game.GameEvent
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.CatMergeTheme
@@ -54,6 +56,7 @@ fun GameScreen(viewModel: GameViewModel = viewModel { GameViewModel() }) {
 
   GameScreenContent(
     engine = viewModel.engine,
+    effects = viewModel.effects,
     frame = { viewModel.frame },
     score = viewModel.score,
     nextTier = viewModel.nextTier,
@@ -72,6 +75,7 @@ fun GameScreen(viewModel: GameViewModel = viewModel { GameViewModel() }) {
 @Composable
 internal fun GameScreenContent(
   engine: GameEngine,
+  effects: Effects,
   frame: () -> Long,
   score: Int,
   nextTier: CatTier,
@@ -99,6 +103,7 @@ internal fun GameScreenContent(
       }
     val currentPhase by rememberUpdatedState(phase)
     val sprites = remember { CatSprites() }
+    val textMeasurer = rememberTextMeasurer()
 
     // The room and the box never move, so this layer does not redraw with every frame.
     Canvas(Modifier.fillMaxSize()) { drawRoomAndBox(engine.config, layout) }
@@ -126,7 +131,7 @@ internal fun GameScreenContent(
       }
     ) {
       frame()
-      drawStage(engine, layout, sprites)
+      drawStage(engine, layout, sprites, effects, textMeasurer)
     }
 
     Hud(layout, score, nextTier)
@@ -198,6 +203,25 @@ internal fun previewEngine(): GameEngine =
     aim(6.5f)
   }
 
+/**
+ * The same pile under a low yarn line, so the cats worry and the yarn turns red, plus a merge burst
+ * in mid-flight. The long warning time keeps the game going during the setup.
+ */
+internal fun previewWarningScene(): Pair<GameEngine, Effects> {
+  val engine =
+    GameEngine(GameConfig(dangerLineY = 4.3f, warningSeconds = 6f), seed = 4).apply {
+      CatTier.entries.take(9).reversed().forEachIndexed { index, tier ->
+        spawn(tier, x = 1.5f + (index * 3.1f) % 7f, y = 2f + index * 1.6f)
+      }
+      repeat(4 * 180) { step() }
+      aim(3f)
+    }
+  val effects = Effects()
+  effects.onEvent(GameEvent.Merged(catId = -1, tier = CatTier.CALICO, x = 5f, y = 7f, points = 210), engine)
+  effects.update(0.25f, engine)
+  return engine to effects
+}
+
 // The sizes match the Lenovo Idea Tab Plus with its display-size setting (about 1506 x 941 dp).
 @Preview(name = "Tablet landscape", widthDp = 1506, heightDp = 941)
 @Preview(name = "Tablet portrait", widthDp = 941, heightDp = 1506)
@@ -207,8 +231,28 @@ internal fun GameScreenPreview() {
   CatMergeTheme {
     GameScreenContent(
       engine = engine,
+      effects = remember { Effects() },
       frame = { 0L },
       score = 1230,
+      nextTier = engine.nextTier,
+      phase = engine.phase,
+      onAim = {},
+      onDrop = {},
+      onRestart = {},
+    )
+  }
+}
+
+@Preview(name = "Warning and effects", widthDp = 1506, heightDp = 941)
+@Composable
+internal fun GameScreenWarningPreview() {
+  val (engine, effects) = remember { previewWarningScene() }
+  CatMergeTheme {
+    GameScreenContent(
+      engine = engine,
+      effects = effects,
+      frame = { 0L },
+      score = 2450,
       nextTier = engine.nextTier,
       phase = engine.phase,
       onAim = {},

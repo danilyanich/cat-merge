@@ -4,32 +4,72 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.TextMeasurer
+import io.github.danilyanich.catmerge.game.Cat
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.Ink
+import kotlin.math.sin
 
-/** Draws everything that moves: the dropper, the cats, and the yarn line. The room and box draw separately. */
-internal fun DrawScope.drawStage(engine: GameEngine, layout: StageLayout, sprites: CatSprites) {
-  engine.heldTier?.let { drawDropper(it, engine, layout, sprites) }
+/**
+ * Draws everything that moves: the dropper, the cats with their faces and squash, the yarn line, and
+ * the particles. The room and the box draw in their own layer.
+ */
+internal fun DrawScope.drawStage(
+  engine: GameEngine,
+  layout: StageLayout,
+  sprites: CatSprites,
+  effects: Effects,
+  textMeasurer: TextMeasurer,
+) {
+  engine.heldTier?.let { drawDropper(it, engine, layout, sprites, effects.clock) }
   val alpha = engine.interpolation
+  val gameOver = engine.phase == GameEngine.Phase.GameOver
   for (cat in engine.cats) {
+    val face = catFace(cat, engine.time, engine.isWarning, gameOver)
+    var scaleX = 1f
+    var scaleY = 1f
+    var pivotY = 0f
+    if (cat.origin == Cat.Origin.Merged) {
+      val pop = popScale((engine.time - cat.bornAt).toFloat())
+      scaleX = pop
+      scaleY = pop
+    }
+    effects.landing(cat.id)?.let { landing ->
+      val age = (engine.time - landing.time).toFloat()
+      if (age < SQUASH_SECONDS) {
+        scaleX *= squashX(age, landing.strength)
+        scaleY *= squashY(age, landing.strength)
+        pivotY = 1f
+      }
+    }
     drawCat(
       sprites = sprites,
       tier = cat.tier,
       center = Offset(layout.toScreenX(cat.drawX(alpha)), layout.toScreenY(cat.drawY(alpha))),
       radius = cat.radius * layout.scale,
       angle = cat.drawAngle(alpha),
-      face = CatFace.Idle,
+      face = face,
+      scaleX = scaleX,
+      scaleY = scaleY,
+      pivotY = pivotY,
     )
   }
   drawYarnLine(engine, layout)
+  drawEffects(effects, layout, textMeasurer)
 }
 
 /** The held cat above the box, plus a dotted guide line down to where it lands. */
-private fun DrawScope.drawDropper(tier: CatTier, engine: GameEngine, layout: StageLayout, sprites: CatSprites) {
+private fun DrawScope.drawDropper(
+  tier: CatTier,
+  engine: GameEngine,
+  layout: StageLayout,
+  sprites: CatSprites,
+  clock: Float,
+) {
   val x = layout.toScreenX(engine.aimX)
   val dot = 0.12f * layout.scale
   drawLine(
@@ -40,5 +80,8 @@ private fun DrawScope.drawDropper(tier: CatTier, engine: GameEngine, layout: Sta
     cap = StrokeCap.Round,
     pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, dot * 2)),
   )
-  drawCat(sprites, tier, Offset(x, layout.toScreenY(engine.config.dropY)), tier.radius * layout.scale)
+  // The waiting cat bobs gently and blinks now and then.
+  val bob = sin(clock * 2.4f) * 0.06f
+  val face = if (isBlinking(seed = 0, time = clock.toDouble())) CatFace.Blink else CatFace.Idle
+  drawCat(sprites, tier, Offset(x, layout.toScreenY(engine.config.dropY + bob)), tier.radius * layout.scale, face = face)
 }

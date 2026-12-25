@@ -1,0 +1,95 @@
+package io.github.danilyanich.catmerge.ui.game
+
+import io.github.danilyanich.catmerge.game.CatTier
+import io.github.danilyanich.catmerge.game.GameConfig
+import io.github.danilyanich.catmerge.game.GameEngine
+import io.github.danilyanich.catmerge.game.advance
+import io.github.danilyanich.catmerge.ui.art.CatFace
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CatMoodTest {
+
+  private val kitten = CatTier.BLACK_KITTEN
+
+  private fun GameEngine.faceOf(index: Int = 0, warning: Boolean = isWarning, gameOver: Boolean = false) =
+    catFace(cats.elementAt(index), time, warning, gameOver)
+
+  @Test
+  fun aFreshlyMergedCatSmilesForAMoment() {
+    val engine = GameEngine(GameConfig(), seed = 1)
+    engine.spawn(kitten, 4f, kitten.radius)
+    engine.spawn(kitten, 4f + 2 * kitten.radius - 0.01f, kitten.radius)
+
+    engine.advance(0.1f)
+    assertEquals(CatFace.Happy, engine.faceOf())
+
+    engine.advance(HAPPY_SECONDS.toFloat())
+    assertNotEquals(CatFace.Happy, engine.faceOf())
+  }
+
+  @Test
+  fun everyCatWorriesDuringTheWarning() {
+    val engine = GameEngine(GameConfig(), seed = 2)
+    engine.spawn(kitten, 4f, kitten.radius)
+    engine.advance(1.5f)
+
+    assertEquals(CatFace.Worried, engine.faceOf(warning = true))
+  }
+
+  @Test
+  fun aFallingCatLooksSurprised() {
+    val engine = GameEngine(GameConfig(), seed = 3)
+    engine.drop()
+    engine.advance(0.25f)
+
+    assertEquals(CatFace.Surprised, engine.faceOf())
+  }
+
+  @Test
+  fun aCatFallsAsleepAfterALongRest() {
+    val engine = GameEngine(GameConfig(), seed = 4)
+    engine.spawn(kitten, 4f, kitten.radius)
+    engine.advance(2f)
+    assertNotEquals(CatFace.Sleepy, engine.faceOf())
+
+    engine.advance(SLEEP_AFTER_SECONDS.toFloat())
+    assertEquals(CatFace.Sleepy, engine.faceOf())
+  }
+
+  @Test
+  fun everyCatSleepsAfterTheGameOver() {
+    val engine = GameEngine(GameConfig(), seed = 5)
+    engine.spawn(kitten, 4f, kitten.radius)
+    engine.advance(0.5f)
+
+    assertEquals(CatFace.Sleepy, engine.faceOf(gameOver = true))
+  }
+
+  @Test
+  fun catsBlinkBrieflyAndRarely() {
+    val samples = 60_000 // One minute in steps of a millisecond.
+    val blinking = (0 until samples).count { isBlinking(seed = 7, time = it / 1000.0) }
+    val share = blinking.toDouble() / samples
+    assertTrue("Blinking share $share", share in 0.02..0.06)
+  }
+
+  @Test
+  fun aMergedCatPopsUpOvershootsAndSettles() {
+    assertEquals(0.55f, popScale(0f), 0.01f)
+    assertEquals(1f, popScale(POP_SECONDS), 0f)
+    val peak = (0..100).maxOf { popScale(it / 100f * POP_SECONDS) }
+    assertTrue("Peak $peak", peak in 1.05f..1.25f)
+  }
+
+  @Test
+  fun aLandingSquashesTheCatFlatAndWideThenSettles() {
+    assertTrue(squashY(0f, 1f) < 0.9f)
+    assertTrue(squashX(0f, 1f) > 1.05f)
+    assertEquals(1f, squashX(SQUASH_SECONDS, 1f), 0f)
+    assertEquals(1f, squashY(SQUASH_SECONDS, 1f), 0f)
+    assertEquals("No impact, no squash", 1f, squashY(0f, 0f), 0f)
+  }
+}
