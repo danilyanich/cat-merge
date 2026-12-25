@@ -153,6 +153,48 @@ internal constructor(
     resetDropper()
   }
 
+  /** Captures the running game, so it can continue after the app restarts. */
+  fun snapshot(): SavedGame =
+    SavedGame(
+      score = score,
+      time = time,
+      heldTier = heldTier,
+      nextTier = nextTier,
+      aimX = aimX,
+      biggestTier = biggestTier,
+      cats =
+        catsById.values.map {
+          SavedCat(it.tier, it.x, it.y, it.angle, it.vx, it.vy, it.angularVelocity, it.origin, time - it.bornAt)
+        },
+    )
+
+  /** Replaces the current game with [saved]. The cats get new ids. */
+  fun restore(saved: SavedGame) {
+    restart()
+    score = saved.score
+    time = saved.time
+    heldTier = saved.heldTier
+    nextTier = saved.nextTier
+    biggestTier = saved.biggestTier
+    cooldown = if (saved.heldTier == null) config.dropCooldownSeconds else 0f
+    for (savedCat in saved.cats) {
+      val cat = Cat(nextCatId++, savedCat.tier, time - savedCat.age, savedCat.origin)
+      cat.x = savedCat.x
+      cat.y = savedCat.y
+      cat.angle = savedCat.angle
+      cat.vx = savedCat.vx
+      cat.vy = savedCat.vy
+      cat.angularVelocity = savedCat.angularVelocity
+      cat.previousX = cat.x
+      cat.previousY = cat.y
+      cat.previousAngle = cat.angle
+      cat.hasLanded = true
+      physics.add(cat.id, cat.radius, cat.x, cat.y, cat.vx, cat.vy, cat.angle, cat.angularVelocity)
+      catsById[cat.id] = cat
+    }
+    aim(saved.aimX)
+  }
+
   /** One fixed physics step plus the rules that follow it. */
   internal fun step() {
     if (phase != Phase.Playing) return

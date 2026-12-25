@@ -1,0 +1,247 @@
+package io.github.danilyanich.catmerge.ui.game
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.danilyanich.catmerge.game.CatTier
+import io.github.danilyanich.catmerge.ui.art.CatFace
+import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.theme.Cardboard
+import io.github.danilyanich.catmerge.ui.theme.Ink
+import io.github.danilyanich.catmerge.ui.theme.RoomWall
+import io.github.danilyanich.catmerge.ui.theme.Yarn
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * The start and pause screen: a big play button, the best score, and two small buttons. A restart
+ * needs a second tap, so a stray tap never throws a pile away.
+ */
+@Composable
+internal fun PauseOverlay(
+  bestScore: Int,
+  soundOn: Boolean,
+  canRestart: Boolean,
+  onPlay: () -> Unit,
+  onRestart: () -> Unit,
+  onToggleSound: () -> Unit,
+) {
+  Scrim {
+    Card {
+      BestScore(bestScore, size = 44.dp)
+      RoundIconButton(GameIcon.Play, onPlay, size = 168.dp, background = Yarn, tint = Color.White)
+      Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (canRestart) ConfirmRestartButton(onRestart)
+        RoundIconButton(
+          icon = if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
+          onClick = onToggleSound,
+          size = 88.dp,
+          background = Cardboard,
+          tint = Color.White,
+        )
+      }
+    }
+  }
+}
+
+/**
+ * The game-over screen: the cats sleep in the box behind it. It shows the biggest cat, the score,
+ * and the best score. The play-again button appears after a moment, so frantic tapping at the end
+ * of a game does not start the next one by accident.
+ */
+@Composable
+internal fun GameOverOverlay(score: Int, bestScore: Int, isNewBest: Boolean, biggestTier: CatTier?, onPlayAgain: () -> Unit) {
+  var ready by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    delay(PLAY_AGAIN_DELAY_MILLIS)
+    ready = true
+  }
+  Scrim {
+    Card {
+      if (biggestTier != null) {
+        Canvas(Modifier.size(150.dp)) {
+          drawCat(sprites = null, tier = biggestTier, center = center, radius = size.minDimension * 0.33f, face = CatFace.Happy)
+        }
+      }
+      Text(text = score.toString(), fontSize = 96.sp, fontWeight = FontWeight.Black, color = Ink)
+      Box(contentAlignment = Alignment.Center) {
+        if (isNewBest) SunBurst(Modifier.size(150.dp))
+        BestScore(bestScore, size = 52.dp)
+      }
+      Box(Modifier.size(168.dp), contentAlignment = Alignment.Center) {
+        AnimatedVisibility(visible = ready, enter = fadeIn() + scaleIn(initialScale = 0.6f)) {
+          RoundIconButton(GameIcon.Restart, onPlayAgain, size = 168.dp, background = Yarn, tint = Color.White)
+        }
+      }
+    }
+  }
+}
+
+/** A crown with the best score next to it. */
+@Composable
+internal fun BestScore(bestScore: Int, size: Dp, modifier: Modifier = Modifier) {
+  Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(size * 0.2f)) {
+    GameIconView(GameIcon.Crown, CrownGold, Modifier.size(size))
+    Text(text = bestScore.toString(), fontSize = (size.value * 0.8f).sp, fontWeight = FontWeight.Bold, color = Ink.copy(alpha = 0.85f))
+  }
+}
+
+/** A round button that shrinks a little while pressed. */
+@Composable
+internal fun RoundIconButton(
+  icon: GameIcon,
+  onClick: () -> Unit,
+  size: Dp,
+  background: Color,
+  tint: Color,
+  modifier: Modifier = Modifier,
+) {
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  val scale by animateFloatAsState(if (pressed) 0.88f else 1f, label = "press")
+  Box(
+    modifier
+      .size(size)
+      .graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+      }
+      .clip(CircleShape)
+      .background(background)
+      .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    contentAlignment = Alignment.Center,
+  ) {
+    GameIconView(icon, tint, Modifier.size(size * 0.62f))
+  }
+}
+
+/** The first tap arms the button (it turns red, shows a check, and wiggles); the second tap restarts. */
+@Composable
+private fun ConfirmRestartButton(onRestart: () -> Unit) {
+  var armed by remember { mutableStateOf(false) }
+  LaunchedEffect(armed) {
+    if (armed) {
+      delay(CONFIRM_WINDOW_MILLIS)
+      armed = false
+    }
+  }
+  val wiggle = rememberInfiniteTransition(label = "wiggle")
+  val angle by
+    wiggle.animateFloat(
+      initialValue = -8f,
+      targetValue = 8f,
+      animationSpec = infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse),
+      label = "angle",
+    )
+  RoundIconButton(
+    icon = if (armed) GameIcon.Check else GameIcon.Restart,
+    onClick = { if (armed) onRestart() else armed = true },
+    size = 88.dp,
+    background = if (armed) WarningRed else Cardboard,
+    tint = Color.White,
+    modifier = Modifier.graphicsLayer { rotationZ = if (armed) angle else 0f },
+  )
+}
+
+/** Slowly turning rays behind the crown of a new best score. */
+@Composable
+private fun SunBurst(modifier: Modifier) {
+  val spin = rememberInfiniteTransition(label = "sunburst")
+  val turn by
+    spin.animateFloat(
+      initialValue = 0f,
+      targetValue = 360f,
+      animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
+      label = "turn",
+    )
+  Canvas(modifier) {
+    val rays = 12
+    val outer = size.minDimension / 2
+    rotate(turn) {
+      for (index in 0 until rays) {
+        val a = (index * 2 * PI / rays).toFloat()
+        val b = a + (PI / rays).toFloat()
+        drawPath(
+          Path().apply {
+            moveTo(center.x, center.y)
+            lineTo(center.x + cos(a) * outer, center.y + sin(a) * outer)
+            lineTo(center.x + cos(b) * outer, center.y + sin(b) * outer)
+            close()
+          },
+          CrownGold.copy(alpha = 0.35f),
+        )
+      }
+    }
+  }
+}
+
+/** Dims the game and swallows every touch, so nothing reaches the box underneath. */
+@Composable
+private fun Scrim(content: @Composable () -> Unit) {
+  Box(
+    Modifier.fillMaxSize()
+      .background(Ink.copy(alpha = 0.35f))
+      .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
+    contentAlignment = Alignment.Center,
+  ) {
+    content()
+  }
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) {
+  val shape = RoundedCornerShape(40.dp)
+  Column(
+    Modifier.background(RoomWall, shape).border(6.dp, Cardboard, shape).padding(horizontal = 56.dp, vertical = 40.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(28.dp),
+  ) {
+    content()
+  }
+}
+
+private const val PLAY_AGAIN_DELAY_MILLIS = 1200L
+private const val CONFIRM_WINDOW_MILLIS = 3000L
+private val WarningRed = Color(0xFFD7263D)

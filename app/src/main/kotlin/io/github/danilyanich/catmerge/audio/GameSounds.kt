@@ -11,6 +11,9 @@ interface GameSounds {
 
   fun onEvent(event: GameEvent)
 
+  /** The game just ended with a new best score. */
+  fun onNewBest()
+
   fun release()
 }
 
@@ -19,6 +22,8 @@ object NoSounds : GameSounds {
   override var muted: Boolean = true
 
   override fun onEvent(event: GameEvent) = Unit
+
+  override fun onNewBest() = Unit
 
   override fun release() = Unit
 }

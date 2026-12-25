@@ -129,6 +129,27 @@ internal class Effects(seed: Long = 1L) {
     while (particles.size > MAX_PARTICLES) particles.removeAt(0)
   }
 
+  /** Confetti that rains down from ([x], [y]), for a new best score. */
+  fun celebrate(x: Float, y: Float) {
+    repeat(70) {
+      particles +=
+        Particle(
+          kind = Kind.Confetti,
+          x = x + (random.nextFloat() - 0.5f) * 9f,
+          y = y + random.nextFloat() * 2f,
+          vx = (random.nextFloat() - 0.5f) * 3f,
+          vy = random.nextFloat() * 3f,
+          size = 0.3f + random.nextFloat() * 0.15f,
+          color = ConfettiColors[it % ConfettiColors.size],
+          life = 2.2f + random.nextFloat() * 0.8f,
+          gravity = 5f,
+          drag = 0.8f,
+          rotation = random.nextFloat() * 360f,
+          spin = random.nextFloat() * 720f - 360f,
+        )
+    }
+  }
+
   fun clear() {
     particles.clear()
     landings.clear()

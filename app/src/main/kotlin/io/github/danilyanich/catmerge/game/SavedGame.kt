@@ -1,0 +1,35 @@
+package io.github.danilyanich.catmerge.game
+
+import kotlinx.serialization.Serializable
+
+/** A running game, saved when the app goes to the background and restored at the next start. */
+@Serializable
+data class SavedGame(
+  val version: Int = CURRENT_VERSION,
+  val score: Int,
+  val time: Double,
+  val heldTier: CatTier?,
+  val nextTier: CatTier,
+  val aimX: Float,
+  val biggestTier: CatTier?,
+  val cats: List<SavedCat>,
+) {
+  companion object {
+    /** Raise this when the format changes; an older save then starts a fresh game instead. */
+    const val CURRENT_VERSION = 1
+  }
+}
+
+@Serializable
+data class SavedCat(
+  val tier: CatTier,
+  val x: Float,
+  val y: Float,
+  val angle: Float,
+  val vx: Float,
+  val vy: Float,
+  val angularVelocity: Float,
+  val origin: Cat.Origin,
+  /** Seconds since the cat appeared. */
+  val age: Double,
+)

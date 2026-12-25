@@ -1,0 +1,141 @@
+package io.github.danilyanich.catmerge.ui.game
+
+import io.github.danilyanich.catmerge.audio.GameSounds
+import io.github.danilyanich.catmerge.data.InMemoryGameStore
+import io.github.danilyanich.catmerge.game.CatTier
+import io.github.danilyanich.catmerge.game.GameConfig
+import io.github.danilyanich.catmerge.game.GameEngine
+import io.github.danilyanich.catmerge.game.GameEvent
+import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GameViewModelTest {
+
+  private class RecordingSounds : GameSounds {
+    override var muted = false
+    val events = mutableListOf<GameEvent>()
+    var newBest = 0
+
+    override fun onEvent(event: GameEvent) {
+      events += event
+    }
+
+    override fun onNewBest() {
+      newBest++
+    }
+
+    override fun release() = Unit
+  }
+
+  private var clock = 1_000_000_000L
+
+  /** Runs display frames at 90 Hz for about [seconds]. */
+  private fun GameViewModel.runFrames(seconds: Float) {
+    repeat((seconds * 90).toInt()) {
+      onFrame(clock)
+      clock += FRAME_NANOS
+    }
+  }
+
+  private companion object {
+    const val FRAME_NANOS = 11_111_111L
+  }
+
+  @Test
+  fun theGameWaitsForThePlayButton() {
+    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 1))
+    assertEquals(Screen.Paused, viewModel.screen)
+
+    viewModel.runFrames(1f)
+    assertEquals(0.0, viewModel.engine.time, 0.0)
+
+    viewModel.play()
+    viewModel.runFrames(1f)
+    assertTrue(viewModel.engine.time > 0.9)
+  }
+
+  @Test
+  fun pausingSavesThePileAndANewViewModelRestoresIt() {
+    val store = InMemoryGameStore()
+    val first = GameViewModel(GameEngine(GameConfig(), seed = 2), store = store)
+    first.play()
+    first.drop()
+    first.runFrames(1.5f)
+
+    first.pause()
+
+    val saved = store.savedGame
+    assertNotNull(saved)
+    val second = GameViewModel(GameEngine(GameConfig(), seed = 3), store = store)
+    assertEquals(Screen.Paused, second.screen)
+    assertEquals(saved!!.cats.map { it.tier }, second.engine.cats.map { it.tier })
+    assertTrue(second.hasProgress)
+  }
+
+  @Test
+  fun theGameOverKeepsANewBestScoreAndForgetsTheSave() {
+    val store = InMemoryGameStore().apply { bestScore = 5 }
+    val sounds = RecordingSounds()
+    val engine = GameEngine(GameConfig(dangerLineY = 0.6f), seed = 4)
+    val viewModel = GameViewModel(engine, sounds, store)
+    viewModel.play()
+    // Two kittens merge for 10 points; the white kitten then sits above the low yarn line.
+    engine.spawn(CatTier.BLACK_KITTEN, 4f, CatTier.BLACK_KITTEN.radius)
+    engine.spawn(CatTier.BLACK_KITTEN, 4f + 2 * CatTier.BLACK_KITTEN.radius - 0.01f, CatTier.BLACK_KITTEN.radius)
+
+    viewModel.runFrames(3f)
+
+    assertEquals(Screen.GameOver, viewModel.screen)
+    assertEquals(10, store.bestScore)
+    assertEquals(10, viewModel.bestScore)
+    assertTrue(viewModel.isNewBest)
+    assertNull(store.savedGame)
+    assertEquals(1, sounds.newBest)
+    assertTrue(sounds.events.any { it is GameEvent.GameOver })
+  }
+
+  @Test
+  fun restartStartsAnEmptyGame() {
+    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 5))
+    viewModel.play()
+    viewModel.drop()
+    viewModel.runFrames(1f)
+
+    viewModel.restart()
+
+    assertEquals(Screen.Playing, viewModel.screen)
+    assertTrue(viewModel.engine.cats.isEmpty())
+    assertEquals(0, viewModel.score)
+    assertFalse(viewModel.hasProgress)
+  }
+
+  @Test
+  fun theSoundSettingIsRememberedAndMutesTheSounds() {
+    val store = InMemoryGameStore()
+    val sounds = RecordingSounds()
+    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 6), sounds, store)
+
+    viewModel.toggleSound()
+
+    assertFalse(viewModel.soundOn)
+    assertFalse(store.soundOn)
+    assertTrue(sounds.muted)
+    assertTrue("A new view model starts muted", GameViewModel(GameEngine(GameConfig(), seed = 7), sounds, store).soundOn.not())
+  }
+
+  @Test
+  fun dropsOnlyWorkDuringPlay() {
+    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 8))
+    viewModel.drop()
+    assertTrue(viewModel.engine.cats.isEmpty())
+
+    viewModel.play()
+    viewModel.drop()
+    assertEquals(1, viewModel.engine.cats.size)
+  }
+}

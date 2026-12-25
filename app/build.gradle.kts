@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -82,6 +83,8 @@ dependencies {
 
   // Pure-Java port of Box2D 2.2: no native code and no runtime dependencies.
   implementation(libs.jbox2d)
+  // Encodes the saved pile of cats.
+  implementation(libs.kotlinx.serialization.json)
 
   testImplementation(libs.junit)
 }

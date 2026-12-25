@@ -1,21 +1,23 @@
 package io.github.danilyanich.catmerge.ui.game
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,12 +41,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.danilyanich.catmerge.audio.SoundPlayer
+import io.github.danilyanich.catmerge.data.PreferencesGameStore
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.game.GameEvent
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
 import io.github.danilyanich.catmerge.ui.theme.CatMergeTheme
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
@@ -53,26 +58,70 @@ import kotlin.math.roundToInt
 fun GameScreen(
   viewModel: GameViewModel = run {
     val context = LocalContext.current.applicationContext
-    viewModel { GameViewModel(sounds = SoundPlayer(context)) }
+    viewModel { GameViewModel(sounds = SoundPlayer(context), store = PreferencesGameStore(context)) }
   }
 ) {
   LaunchedEffect(viewModel) {
     while (true) withFrameNanos(viewModel::onFrame)
   }
-  LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onLoopPaused() }
+  // Leaving the app pauses and saves the game.
+  LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onAppHidden() }
+  // During play, the back button pauses instead of leaving the app.
+  BackHandler(enabled = viewModel.screen == Screen.Playing) { viewModel.pause() }
+  // The screen stays on only during play, so a forgotten tablet still goes to sleep.
+  val view = LocalView.current
+  DisposableEffect(viewModel.screen) {
+    view.keepScreenOn = viewModel.screen == Screen.Playing
+    onDispose { view.keepScreenOn = false }
+  }
 
   GameScreenContent(
     engine = viewModel.engine,
     effects = viewModel.effects,
     frame = { viewModel.frame },
-    score = viewModel.score,
-    nextTier = viewModel.nextTier,
-    phase = viewModel.phase,
-    onAim = viewModel::aim,
-    onDrop = viewModel::drop,
-    onRestart = viewModel::restart,
+    state =
+      HudState(
+        screen = viewModel.screen,
+        score = viewModel.score,
+        bestScore = viewModel.bestScore,
+        nextTier = viewModel.nextTier,
+        biggestTier = viewModel.biggestTier,
+        soundOn = viewModel.soundOn,
+        isNewBest = viewModel.isNewBest,
+        hasProgress = viewModel.hasProgress,
+      ),
+    actions =
+      GameActions(
+        onAim = viewModel::aim,
+        onDrop = viewModel::drop,
+        onPlay = viewModel::play,
+        onPause = viewModel::pause,
+        onRestart = viewModel::restart,
+        onToggleSound = viewModel::toggleSound,
+      ),
   )
 }
+
+/** Everything the HUD and the overlays show. */
+internal data class HudState(
+  val screen: Screen,
+  val score: Int,
+  val bestScore: Int,
+  val nextTier: CatTier,
+  val biggestTier: CatTier?,
+  val soundOn: Boolean,
+  val isNewBest: Boolean,
+  val hasProgress: Boolean,
+)
+
+internal class GameActions(
+  val onAim: (worldX: Float) -> Unit = {},
+  val onDrop: () -> Unit = {},
+  val onPlay: () -> Unit = {},
+  val onPause: () -> Unit = {},
+  val onRestart: () -> Unit = {},
+  val onToggleSound: () -> Unit = {},
+)
 
 /**
  * The whole game screen without state of its own, so previews can show any scene.
@@ -84,12 +133,8 @@ internal fun GameScreenContent(
   engine: GameEngine,
   effects: Effects,
   frame: () -> Long,
-  score: Int,
-  nextTier: CatTier,
-  phase: GameEngine.Phase,
-  onAim: (worldX: Float) -> Unit,
-  onDrop: () -> Unit,
-  onRestart: () -> Unit,
+  state: HudState,
+  actions: GameActions,
 ) {
   BoxWithConstraints(Modifier.fillMaxSize().background(RoomWall)) {
     val density = LocalDensity.current
@@ -108,7 +153,7 @@ internal fun GameScreenContent(
           )
         }
       }
-    val currentPhase by rememberUpdatedState(phase)
+    val playing by rememberUpdatedState(state.screen == Screen.Playing)
     val sprites = remember { CatSprites() }
     val textMeasurer = rememberTextMeasurer()
 
@@ -119,19 +164,16 @@ internal fun GameScreenContent(
       Modifier.fillMaxSize().pointerInput(layout) {
         awaitEachGesture {
           val down = awaitFirstDown()
-          if (currentPhase == GameEngine.Phase.GameOver) {
-            if (waitForUpOrCancellation() != null) onRestart()
-            return@awaitEachGesture
-          }
+          if (!playing) return@awaitEachGesture
           // The cat follows the finger; lifting the finger drops it.
-          onAim(layout.toWorldX(down.position.x))
+          actions.onAim(layout.toWorldX(down.position.x))
           while (true) {
             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
             if (!change.pressed) {
-              onDrop()
+              actions.onDrop()
               break
             }
-            onAim(layout.toWorldX(change.position.x))
+            actions.onAim(layout.toWorldX(change.position.x))
             change.consume()
           }
         }
@@ -141,33 +183,58 @@ internal fun GameScreenContent(
       drawStage(engine, layout, sprites, effects, textMeasurer)
     }
 
-    Hud(layout, score, nextTier)
+    Hud(layout, state, actions)
 
-    if (phase == GameEngine.Phase.GameOver) {
-      // A temporary game-over screen: a tap anywhere starts a new game.
-      Box(Modifier.fillMaxSize().background(Ink.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-        Text(text = "↻", fontSize = 160.sp, color = Color.White)
-      }
+    when (state.screen) {
+      Screen.Paused ->
+        PauseOverlay(
+          // Like the HUD: a running game that beats the record already counts.
+          bestScore = maxOf(state.bestScore, state.score),
+          soundOn = state.soundOn,
+          canRestart = state.hasProgress,
+          onPlay = actions.onPlay,
+          onRestart = actions.onRestart,
+          onToggleSound = actions.onToggleSound,
+        )
+      Screen.GameOver ->
+        GameOverOverlay(
+          score = state.score,
+          bestScore = state.bestScore,
+          isNewBest = state.isNewBest,
+          biggestTier = state.biggestTier,
+          onPlayAgain = actions.onRestart,
+        )
+      Screen.Playing -> Unit
     }
   }
 }
 
 @Composable
-private fun Hud(layout: StageLayout, score: Int, nextTier: CatTier) {
+private fun Hud(layout: StageLayout, state: HudState, actions: GameActions) {
+  val best = maxOf(state.bestScore, state.score)
+  val showPause = state.screen == Screen.Playing
   when (layout.hud) {
     HudPlacement.Sides -> {
       val (left, right) = layout.hudAreas
-      Column(Modifier.place(left), horizontalAlignment = Alignment.CenterHorizontally) { ScoreText(score) }
-      Column(Modifier.place(right), horizontalAlignment = Alignment.CenterHorizontally) { NextBubble(nextTier) }
+      Column(Modifier.place(left), horizontalAlignment = Alignment.CenterHorizontally) {
+        ScoreText(state.score)
+        BestScore(best, size = 40.dp)
+      }
+      Box(Modifier.place(right)) {
+        NextBubble(state.nextTier, Modifier.align(Alignment.TopCenter))
+        if (showPause) PauseButton(actions.onPause, Modifier.align(Alignment.BottomEnd))
+      }
     }
     HudPlacement.Top -> {
-      Row(
-        Modifier.place(layout.hudAreas.single()),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        ScoreText(score)
-        NextBubble(nextTier)
+      Row(Modifier.place(layout.hudAreas.single()), verticalAlignment = Alignment.CenterVertically) {
+        Column {
+          ScoreText(state.score)
+          BestScore(best, size = 40.dp)
+        }
+        Spacer(Modifier.weight(1f))
+        NextBubble(state.nextTier)
+        Spacer(Modifier.width(24.dp))
+        if (showPause) PauseButton(actions.onPause) else Spacer(Modifier.size(PauseButtonSize))
       }
     }
   }
@@ -178,11 +245,18 @@ private fun ScoreText(score: Int) {
   Text(text = score.toString(), fontSize = 72.sp, fontWeight = FontWeight.Black, color = Ink)
 }
 
+@Composable
+private fun PauseButton(onPause: () -> Unit, modifier: Modifier = Modifier) {
+  RoundIconButton(GameIcon.Pause, onPause, size = PauseButtonSize, background = Ink.copy(alpha = 0.7f), tint = Color.White, modifier = modifier)
+}
+
+private val PauseButtonSize = 72.dp
+
 /** A round window that shows the cat that comes after the held cat. */
 @Composable
-private fun NextBubble(tier: CatTier) {
+private fun NextBubble(tier: CatTier, modifier: Modifier = Modifier) {
   val sprites = remember { CatSprites() }
-  Canvas(Modifier.size(120.dp).background(Color.White.copy(alpha = 0.6f), CircleShape)) {
+  Canvas(modifier.size(120.dp).background(Color.White.copy(alpha = 0.6f), CircleShape)) {
     // Every cat stays big enough to recognize; bigger levels still look a bit bigger.
     val growth = (tier.level - 1f) / (CatTier.SPAWNABLE.size - 1)
     val radius = size.minDimension * 0.27f * (0.78f + 0.22f * growth)
@@ -200,9 +274,13 @@ private fun Modifier.place(rect: PixelRect): Modifier {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Previews
+// ---------------------------------------------------------------------------------------------
+
 /** A settled pile with one cat of each of the levels 1 to 9. */
-internal fun previewEngine(): GameEngine =
-  GameEngine(GameConfig(), seed = 4).apply {
+internal fun previewEngine(config: GameConfig = GameConfig()): GameEngine =
+  GameEngine(config, seed = 4).apply {
     CatTier.entries.take(9).reversed().forEachIndexed { index, tier ->
       spawn(tier, x = 1.5f + (index * 3.1f) % 7f, y = 2f + index * 1.6f)
     }
@@ -210,23 +288,21 @@ internal fun previewEngine(): GameEngine =
     aim(6.5f)
   }
 
-/**
- * The same pile under a low yarn line, so the cats worry and the yarn turns red, plus a merge burst
- * in mid-flight. The long warning time keeps the game going during the setup.
- */
-internal fun previewWarningScene(): Pair<GameEngine, Effects> {
-  val engine =
-    GameEngine(GameConfig(dangerLineY = 4.3f, warningSeconds = 6f), seed = 4).apply {
-      CatTier.entries.take(9).reversed().forEachIndexed { index, tier ->
-        spawn(tier, x = 1.5f + (index * 3.1f) % 7f, y = 2f + index * 1.6f)
-      }
-      repeat(4 * 180) { step() }
-      aim(3f)
-    }
-  val effects = Effects()
-  effects.onEvent(GameEvent.Merged(catId = -1, tier = CatTier.CALICO, x = 5f, y = 7f, points = 210), engine)
-  effects.update(0.25f, engine)
-  return engine to effects
+private fun previewState(engine: GameEngine, screen: Screen, score: Int = 1230, isNewBest: Boolean = false) =
+  HudState(
+    screen = screen,
+    score = score,
+    bestScore = if (isNewBest) score else 4560,
+    nextTier = engine.nextTier,
+    biggestTier = CatTier.PERSIAN,
+    soundOn = true,
+    isNewBest = isNewBest,
+    hasProgress = true,
+  )
+
+@Composable
+private fun PreviewScreen(engine: GameEngine, effects: Effects = remember { Effects() }, state: HudState) {
+  CatMergeTheme { GameScreenContent(engine, effects, { 0L }, state, GameActions()) }
 }
 
 // The sizes match the Lenovo Idea Tab Plus with its display-size setting (about 1506 x 941 dp).
@@ -235,36 +311,38 @@ internal fun previewWarningScene(): Pair<GameEngine, Effects> {
 @Composable
 internal fun GameScreenPreview() {
   val engine = remember { previewEngine() }
-  CatMergeTheme {
-    GameScreenContent(
-      engine = engine,
-      effects = remember { Effects() },
-      frame = { 0L },
-      score = 1230,
-      nextTier = engine.nextTier,
-      phase = engine.phase,
-      onAim = {},
-      onDrop = {},
-      onRestart = {},
-    )
-  }
+  PreviewScreen(engine, state = previewState(engine, Screen.Playing))
+}
+
+@Preview(name = "Paused", widthDp = 1506, heightDp = 941)
+@Composable
+internal fun PausedPreview() {
+  val engine = remember { previewEngine() }
+  PreviewScreen(engine, state = previewState(engine, Screen.Paused))
+}
+
+@Preview(name = "Game over with a new best", widthDp = 941, heightDp = 1506)
+@Composable
+internal fun GameOverPreview() {
+  val engine = remember { previewEngine() }
+  PreviewScreen(engine, state = previewState(engine, Screen.GameOver, score = 5210, isNewBest = true))
+}
+
+/**
+ * The same pile under a low yarn line, so the cats worry and the yarn turns red, plus a merge burst
+ * in mid-flight. The long warning time keeps the game going during the setup.
+ */
+internal fun previewWarningScene(): Pair<GameEngine, Effects> {
+  val engine = previewEngine(GameConfig(dangerLineY = 4.3f, warningSeconds = 6f)).apply { aim(3f) }
+  val effects = Effects()
+  effects.onEvent(GameEvent.Merged(catId = -1, tier = CatTier.CALICO, x = 5f, y = 7f, points = 210), engine)
+  effects.update(0.25f, engine)
+  return engine to effects
 }
 
 @Preview(name = "Warning and effects", widthDp = 1506, heightDp = 941)
 @Composable
 internal fun GameScreenWarningPreview() {
   val (engine, effects) = remember { previewWarningScene() }
-  CatMergeTheme {
-    GameScreenContent(
-      engine = engine,
-      effects = effects,
-      frame = { 0L },
-      score = 2450,
-      nextTier = engine.nextTier,
-      phase = engine.phase,
-      onAim = {},
-      onDrop = {},
-      onRestart = {},
-    )
-  }
+  PreviewScreen(engine, effects, previewState(engine, Screen.Playing, score = 2450))
 }

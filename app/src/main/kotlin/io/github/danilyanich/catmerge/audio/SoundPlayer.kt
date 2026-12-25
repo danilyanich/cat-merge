@@ -55,6 +55,10 @@ class SoundPlayer(context: Context) : GameSounds {
     }
   }
 
+  override fun onNewBest() {
+    if (!muted) play(SynthSound.Chime, volume = 0.9f)
+  }
+
   override fun release() {
     pool.release()
   }
