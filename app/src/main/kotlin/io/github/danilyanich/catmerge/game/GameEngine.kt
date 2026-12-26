@@ -62,6 +62,9 @@ class GameEngine(
   var biggestTier: CatTier? = null
     private set
 
+  val hasProgress: Boolean
+    get() = catsById.isNotEmpty() || score > 0
+
   val isWarning: Boolean
     get() = warningElapsed > 0f
 

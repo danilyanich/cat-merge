@@ -49,6 +49,7 @@ import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
+import io.github.danilyanich.catmerge.ui.theme.WarningRed
 import io.github.danilyanich.catmerge.ui.theme.Yarn
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -244,4 +245,3 @@ private fun Card(content: @Composable () -> Unit) {
 
 private const val PLAY_AGAIN_DELAY_MILLIS = 1200L
 private const val CONFIRM_WINDOW_MILLIS = 3000L
-private val WarningRed = Color(0xFFD7263D)

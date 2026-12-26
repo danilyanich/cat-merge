@@ -100,7 +100,6 @@ class GameViewModel(
   /** The app went to the background: pause, save, and make sure the next frame does not jump. */
   fun onAppHidden() {
     pause()
-    if (screen == Screen.Paused) save()
     lastFrameNanos = 0L
   }
 
@@ -145,7 +144,7 @@ class GameViewModel(
   }
 
   private fun save() {
-    store.savedGame = if (engine.cats.isNotEmpty() || engine.score > 0) engine.snapshot() else null
+    store.savedGame = if (engine.hasProgress) engine.snapshot() else null
   }
 
   private fun publish() {
@@ -153,7 +152,7 @@ class GameViewModel(
     score = engine.score
     nextTier = engine.nextTier
     biggestTier = engine.biggestTier
-    hasProgress = engine.cats.isNotEmpty() || engine.score > 0
+    hasProgress = engine.hasProgress
   }
 
   private companion object {

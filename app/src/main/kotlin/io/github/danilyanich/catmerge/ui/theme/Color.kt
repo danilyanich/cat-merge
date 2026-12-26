@@ -19,3 +19,6 @@ val Yarn = Color(0xFFE5677B)
 
 /** Dark brown for outlines, icons, and numbers. */
 val Ink = Color(0xFF4A3A2E)
+
+/** Danger line and restart confirmation. */
+val WarningRed = Color(0xFFD7263D)

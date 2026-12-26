@@ -19,6 +19,7 @@ import io.github.danilyanich.catmerge.ui.theme.BoxInside
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
 import io.github.danilyanich.catmerge.ui.theme.CardboardShadow
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
+import io.github.danilyanich.catmerge.ui.theme.WarningRed
 import io.github.danilyanich.catmerge.ui.theme.Yarn
 import kotlin.math.sin
 
@@ -215,4 +216,3 @@ private val BoxInsideDeep = Color(0xFFE6C496)
 private val CardboardLight = Color(0xFFE8B77E)
 private val CorrugationLine = CardboardShadow.copy(alpha = 0.35f)
 private val YarnDark = Color(0xFFB84358)
-private val WarningRed = Color(0xFFD7263D)

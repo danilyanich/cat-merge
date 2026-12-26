@@ -514,7 +514,7 @@ runs three screens:
 - **Start.** The app always starts on the pause card. If a saved game exists, then its pile is
   already visible behind the card.
 - **Pause.** The pause button, the back button during play, and leaving the app all pause the game.
-  Every pause saves the game.
+  The transition from play to pause saves the game once. `GameEngine.hasProgress` determines whether to keep a save.
 - **Leaving the app.** `GameScreen` listens for Android's `ON_PAUSE` event and then calls
   `onAppHidden`
   ([GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt),
