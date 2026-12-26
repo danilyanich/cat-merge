@@ -17,8 +17,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 
 /** Draws every particle on top of the stage, plus the white flash of the lion celebration. */
-internal fun DrawScope.drawEffects(effects: Effects, layout: StageLayout, textMeasurer: TextMeasurer) {
-  for (particle in effects.particles) {
+internal fun DrawScope.drawEffects(effects: Particles, layout: StageLayout, textMeasurer: TextMeasurer) {
+  for (particle in effects.items) {
     val center = Offset(layout.toScreenX(particle.x), layout.toScreenY(particle.y))
     val size = particle.size * layout.scale
     val progress = particle.progress
@@ -28,19 +28,19 @@ internal fun DrawScope.drawEffects(effects: Effects, layout: StageLayout, textMe
     val pop = if (progress < 0.15f) 0.5f + progress / 0.15f * 0.5f else 1f
 
     when (particle.kind) {
-      Effects.Kind.Heart -> drawUnitShape(UnitHeart, center, size * pop, particle.rotation, particle.color, alpha)
-      Effects.Kind.Paw -> drawUnitShape(UnitPaw, center, size * pop, particle.rotation, particle.color, alpha)
-      Effects.Kind.Sparkle -> drawUnitShape(UnitSparkle, center, size * pop, particle.rotation, particle.color, alpha)
-      Effects.Kind.Confetti ->
+      Particles.Kind.Heart -> drawUnitShape(UnitHeart, center, size * pop, particle.rotation, particle.color, alpha)
+      Particles.Kind.Paw -> drawUnitShape(UnitPaw, center, size * pop, particle.rotation, particle.color, alpha)
+      Particles.Kind.Sparkle -> drawUnitShape(UnitSparkle, center, size * pop, particle.rotation, particle.color, alpha)
+      Particles.Kind.Confetti ->
         withTransform({
           translate(center.x, center.y)
           rotate(particle.rotation, Offset.Zero)
         }) {
           drawRect(particle.color, topLeft = Offset(-size / 2, -size / 4), size = Size(size, size / 2), alpha = alpha)
         }
-      Effects.Kind.Dust ->
+      Particles.Kind.Dust ->
         drawCircle(particle.color, radius = size * (0.6f + 0.6f * progress), center = center, alpha = alpha * 0.8f)
-      Effects.Kind.Ring ->
+      Particles.Kind.Ring ->
         drawCircle(
           color = particle.color,
           radius = size * (1f + 0.7f * progress),
@@ -48,7 +48,7 @@ internal fun DrawScope.drawEffects(effects: Effects, layout: StageLayout, textMe
           alpha = (1f - progress) * 0.75f,
           style = Stroke(width = 0.12f * layout.scale * (1f - progress) + 1f),
         )
-      Effects.Kind.Snooze ->
+      Particles.Kind.Snooze ->
         withTransform({
           translate(center.x, center.y)
           rotate(particle.rotation, Offset.Zero)
@@ -56,7 +56,7 @@ internal fun DrawScope.drawEffects(effects: Effects, layout: StageLayout, textMe
         }) {
           drawPath(UnitZ, particle.color, alpha = alpha, style = Stroke(width = 0.16f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-      Effects.Kind.Score -> {
+      Particles.Kind.Score -> {
         val text = particle.text ?: continue
         val result =
           textMeasurer.measure(

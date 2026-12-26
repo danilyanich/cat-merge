@@ -1,9 +1,7 @@
 package io.github.danilyanich.catmerge.ui.game
 
 import androidx.compose.ui.graphics.Color
-import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.game.GameEvent
-import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import kotlin.math.PI
 import kotlin.math.cos
@@ -13,10 +11,9 @@ import kotlin.random.Random
 
 /**
  * Short-lived particles in world units: hearts, paws, and sparkles at merges, confetti for two
- * lions, dust at landings, and "z" letters over sleeping cats. It also remembers landings for the
- * squash animation. It runs on real time, so effects finish even after the game over.
+ * lions, dust at landings, and "z" letters over sleeping cats. It runs on real time, so effects finish even after the game over.
  */
-internal class Effects(seed: Long = 1L) {
+internal class Particles(seed: Long = 1L) {
 
   enum class Kind {
     Heart,
@@ -57,40 +54,26 @@ internal class Effects(seed: Long = 1L) {
       get() = age / life
   }
 
-  /** When and how hard a dropped cat landed, in simulated time. */
-  class Landing(val time: Double, val strength: Float)
-
   private val random = Random(seed)
-  private val landings = HashMap<Int, Landing>()
-  private val lastSnooze = HashMap<Int, Float>()
-  private var cleanupCountdown = CLEANUP_FRAMES
-
-  val particles = ArrayList<Particle>()
-
-  /** Real seconds since the start. */
-  var clock = 0f
-    private set
+  private val particles = ArrayList<Particle>()
+  val items: List<Particle> get() = particles
 
   /** A white flash over the stage, from 1 down to 0. */
   var flash = 0f
     private set
 
-  fun landing(catId: Int): Landing? = landings[catId]
-
-  fun onEvent(event: GameEvent, engine: GameEngine) {
+  fun onEvent(event: GameEvent) {
     when (event) {
       is GameEvent.Merged -> mergeBurst(event)
       is GameEvent.LionsVanished -> lionCelebration(event)
       is GameEvent.Landed -> {
-        landings[event.catId] = Landing(engine.time, (event.speed / FULL_SQUASH_SPEED).coerceIn(0f, 1f))
         if (event.speed > DUST_MIN_SPEED) dustPuff(event)
       }
       else -> Unit
     }
   }
 
-  fun update(seconds: Float, engine: GameEngine) {
-    clock += seconds
+  fun update(seconds: Float) {
     flash = max(0f, flash - seconds * FLASH_FADE_PER_SECOND)
 
     val iterator = particles.iterator()
@@ -109,23 +92,6 @@ internal class Effects(seed: Long = 1L) {
       particle.rotation += particle.spin * seconds
     }
 
-    val gameOver = engine.phase == GameEngine.Phase.GameOver
-    for (cat in engine.cats) {
-      if (catFace(cat, engine.time, engine.isWarning, gameOver) != CatFace.Sleepy) continue
-      val last = lastSnooze[cat.id]
-      if (last == null || clock - last > SNOOZE_INTERVAL) {
-        // Spread the first letters out, so a sleeping box does not puff all at once.
-        lastSnooze[cat.id] = if (last == null) clock - random.nextFloat() * SNOOZE_INTERVAL else clock
-        if (last != null) snooze(cat.x, cat.y, cat.radius)
-      }
-    }
-
-    if (--cleanupCountdown <= 0) {
-      cleanupCountdown = CLEANUP_FRAMES
-      val ids = engine.cats.mapTo(HashSet()) { it.id }
-      landings.keys.retainAll(ids)
-      lastSnooze.keys.retainAll(ids)
-    }
     while (particles.size > MAX_PARTICLES) particles.removeAt(0)
   }
 
@@ -152,8 +118,6 @@ internal class Effects(seed: Long = 1L) {
 
   fun clear() {
     particles.clear()
-    landings.clear()
-    lastSnooze.clear()
     flash = 0f
   }
 
@@ -245,7 +209,7 @@ internal class Effects(seed: Long = 1L) {
     }
   }
 
-  private fun snooze(x: Float, y: Float, radius: Float) {
+  fun snooze(x: Float, y: Float, radius: Float) {
     particles +=
       Particle(
         kind = Kind.Snooze,
@@ -272,12 +236,8 @@ internal class Effects(seed: Long = 1L) {
 
   private companion object {
     const val MAX_PARTICLES = 400
-    const val CLEANUP_FRAMES = 90
-    const val SNOOZE_INTERVAL = 1.6f
     const val FLASH_FADE_PER_SECOND = 2.5f
 
-    /** A landing at this speed (units per second) or faster squashes a cat fully. */
-    const val FULL_SQUASH_SPEED = 16f
     const val DUST_MIN_SPEED = 6f
 
     val BurstKinds = listOf(Kind.Heart, Kind.Sparkle, Kind.Paw, Kind.Heart, Kind.Sparkle)

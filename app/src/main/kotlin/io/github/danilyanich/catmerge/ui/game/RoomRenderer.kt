@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import io.github.danilyanich.catmerge.game.GameConfig
-import io.github.danilyanich.catmerge.game.GameEngine
+import io.github.danilyanich.catmerge.game.GameState
 import io.github.danilyanich.catmerge.ui.theme.BoxInside
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
 import io.github.danilyanich.catmerge.ui.theme.CardboardShadow
@@ -159,7 +159,7 @@ private fun DrawScope.drawWorldLine(
  * The yarn string across the box marks the danger line. During a warning it glows and pulses, and it
  * turns red as the game over comes closer. It draws in front of the cats, so it always stays visible.
  */
-internal fun DrawScope.drawYarnLine(engine: GameEngine, layout: StageLayout) {
+internal fun DrawScope.drawYarnLine(engine: GameState, layout: StageLayout) {
   val scale = layout.scale
   val lineY = engine.config.dangerLineY
   val left = Offset(layout.toScreenX(0f), layout.toScreenY(lineY))

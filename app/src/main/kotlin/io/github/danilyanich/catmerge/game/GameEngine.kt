@@ -13,9 +13,9 @@ import kotlin.random.Random
  * The engine is not thread-safe. The UI calls it from the main thread only.
  */
 class GameEngine(
-  val config: GameConfig = GameConfig(),
+  override val config: GameConfig = GameConfig(),
   seed: Long = System.nanoTime(),
-) {
+) : GameState {
   private val physics = JBox2dPhysics(config)
 
   enum class Phase {
@@ -33,7 +33,7 @@ class GameEngine(
   private var warningElapsed = 0f
 
   /** Every cat in the box, in the order of appearance. */
-  val cats: Collection<Cat>
+  override val cats: Collection<Cat>
     get() = catsById.values
 
   var phase: Phase = Phase.Playing
@@ -43,11 +43,11 @@ class GameEngine(
     private set
 
   /** Simulated seconds since the start of the game. */
-  var time: Double = 0.0
+  override var time: Double = 0.0
     private set
 
   /** The cat in the dropper, or null during the cooldown after a drop. */
-  var heldTier: CatTier? = null
+  override var heldTier: CatTier? = null
     private set
 
   /** The cat that comes after [heldTier]. */
@@ -55,25 +55,28 @@ class GameEngine(
     private set
 
   /** Horizontal position of the dropper. */
-  var aimX: Float = config.boxWidth / 2
+  override var aimX: Float = config.boxWidth / 2
     private set
 
   /** The biggest cat of this game so far. */
   var biggestTier: CatTier? = null
     private set
 
+  override val isGameOver: Boolean
+    get() = phase == Phase.GameOver
+
   val hasProgress: Boolean
     get() = catsById.isNotEmpty() || score > 0
 
-  val isWarning: Boolean
+  override val isWarning: Boolean
     get() = warningElapsed > 0f
 
   /** 0 without a warning, 1 at the moment of the game over. */
-  val warningProgress: Float
+  override val warningProgress: Float
     get() = (warningElapsed / config.warningSeconds).coerceIn(0f, 1f)
 
   /** How far the real time is past the last physics step, from 0 to 1. Drawing uses it to interpolate. */
-  val interpolation: Float
+  override val interpolation: Float
     get() = (accumulator / config.stepSeconds).coerceIn(0f, 1f)
 
   init {
@@ -121,7 +124,7 @@ class GameEngine(
    * Height of the bottom of a cat of [radius] that falls straight down at [x], at the moment it first
    * touches a cat or the floor. The guide line ends there. It ignores any rolling after the touch.
    */
-  fun landingBottom(x: Float, radius: Float): Float {
+  override fun landingBottom(x: Float, radius: Float): Float {
     var center = radius
     for (cat in catsById.values) {
       val reach = radius + cat.radius

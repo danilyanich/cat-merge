@@ -52,11 +52,11 @@ class GameViewModelTest {
     assertEquals(Screen.Paused, viewModel.screen)
 
     viewModel.runFrames(1f)
-    assertEquals(0.0, viewModel.engine.time, 0.0)
+    assertEquals(0.0, viewModel.state.time, 0.0)
 
     viewModel.play()
     viewModel.runFrames(1f)
-    assertTrue(viewModel.engine.time > 0.9)
+    assertTrue(viewModel.state.time > 0.9)
   }
 
   @Test
@@ -73,7 +73,7 @@ class GameViewModelTest {
     assertNotNull(saved)
     val second = GameViewModel(GameEngine(GameConfig(), seed = 3), RecordingSounds(), store)
     assertEquals(Screen.Paused, second.screen)
-    assertEquals(saved!!.cats.map { it.tier }, second.engine.cats.map { it.tier })
+    assertEquals(saved!!.cats.map { it.tier }, second.state.cats.map { it.tier })
     assertTrue(second.hasProgress)
   }
 
@@ -109,7 +109,7 @@ class GameViewModelTest {
     viewModel.restart()
 
     assertEquals(Screen.Playing, viewModel.screen)
-    assertTrue(viewModel.engine.cats.isEmpty())
+    assertTrue(viewModel.state.cats.isEmpty())
     assertEquals(0, viewModel.score)
     assertFalse(viewModel.hasProgress)
   }
@@ -132,10 +132,10 @@ class GameViewModelTest {
   fun dropsOnlyWorkDuringPlay() {
     val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 8), RecordingSounds(), InMemoryGameStore())
     viewModel.drop()
-    assertTrue(viewModel.engine.cats.isEmpty())
+    assertTrue(viewModel.state.cats.isEmpty())
 
     viewModel.play()
     viewModel.drop()
-    assertEquals(1, viewModel.engine.cats.size)
+    assertEquals(1, viewModel.state.cats.size)
   }
 }

@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.TextMeasurer
 import io.github.danilyanich.catmerge.game.Cat
 import io.github.danilyanich.catmerge.game.CatTier
-import io.github.danilyanich.catmerge.game.GameEngine
+import io.github.danilyanich.catmerge.game.GameState
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
@@ -19,17 +19,16 @@ import kotlin.math.sin
  * the particles. The room and the box draw in their own layer.
  */
 internal fun DrawScope.drawStage(
-  engine: GameEngine,
+  engine: GameState,
   layout: StageLayout,
   sprites: CatSprites,
-  effects: Effects,
+  animations: CatAnimations,
   textMeasurer: TextMeasurer,
 ) {
-  engine.heldTier?.let { drawDropper(it, engine, layout, sprites, effects.clock) }
+  engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat()) }
   val alpha = engine.interpolation
-  val gameOver = engine.phase == GameEngine.Phase.GameOver
   for (cat in engine.cats) {
-    val face = catFace(cat, engine.time, engine.isWarning, gameOver)
+    val face = animations.face(cat.id)
     var scaleX = 1f
     var scaleY = 1f
     var pivotY = 0f
@@ -38,7 +37,7 @@ internal fun DrawScope.drawStage(
       scaleX = pop
       scaleY = pop
     }
-    effects.landing(cat.id)?.let { landing ->
+    animations.landing(cat.id)?.let { landing ->
       val age = (engine.time - landing.time).toFloat()
       if (age < SQUASH_SECONDS) {
         scaleX *= squashX(age, landing.strength)
@@ -59,13 +58,13 @@ internal fun DrawScope.drawStage(
     )
   }
   drawYarnLine(engine, layout)
-  drawEffects(effects, layout, textMeasurer)
+  drawEffects(animations.particles, layout, textMeasurer)
 }
 
 /** The held cat above the box, plus a dotted guide line down to where it lands. */
 private fun DrawScope.drawDropper(
   tier: CatTier,
-  engine: GameEngine,
+  engine: GameState,
   layout: StageLayout,
   sprites: CatSprites,
   clock: Float,

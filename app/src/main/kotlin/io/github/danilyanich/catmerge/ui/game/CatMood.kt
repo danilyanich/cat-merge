@@ -1,6 +1,7 @@
 package io.github.danilyanich.catmerge.ui.game
 
 import io.github.danilyanich.catmerge.game.Cat
+import io.github.danilyanich.catmerge.game.CatView
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import kotlin.math.PI
 import kotlin.math.cos
@@ -23,14 +24,14 @@ private const val BLINK_SECONDS = 0.14
  * The face of a cat right now. The order matters: a fresh merge beats the warning, the warning
  * beats falling, and so on.
  */
-internal fun catFace(cat: Cat, time: Double, isWarning: Boolean, isGameOver: Boolean): CatFace =
+internal fun catFace(cat: CatView, time: Double, isWarning: Boolean, isGameOver: Boolean, idleTime: Double = time): CatFace =
   when {
     isGameOver -> CatFace.Sleepy
     cat.origin == Cat.Origin.Merged && time - cat.bornAt < HAPPY_SECONDS -> CatFace.Happy
     isWarning -> CatFace.Worried
     cat.vy < -SURPRISED_FALL_SPEED -> CatFace.Surprised
     !cat.restingSince.isNaN() && time - cat.restingSince > SLEEP_AFTER_SECONDS -> CatFace.Sleepy
-    isBlinking(cat.id, time) -> CatFace.Blink
+    isBlinking(cat.id, idleTime) -> CatFace.Blink
     else -> CatFace.Idle
   }
 

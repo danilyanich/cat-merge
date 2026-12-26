@@ -11,6 +11,7 @@ import io.github.danilyanich.catmerge.data.GameStore
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.game.GameEvent
+import io.github.danilyanich.catmerge.game.GameState
 
 /**
  * Owns the engine, so a configuration change never resets the pile. It runs the screens (paused,
@@ -18,7 +19,7 @@ import io.github.danilyanich.catmerge.game.GameEvent
  * Game events go to the effects and to [sounds]; the stage redraws on every [frame].
  */
 class GameViewModel(
-  val engine: GameEngine = GameEngine(),
+  private val engine: GameEngine = GameEngine(),
   private val sounds: GameSounds,
   private val store: GameStore,
 ) : ViewModel() {
@@ -31,7 +32,8 @@ class GameViewModel(
   }
 
   /** Particles and landing squashes. */
-  internal val effects = Effects()
+  val state: GameState get() = engine
+  internal val animations = CatAnimations()
 
   /** Counts updates. The stage reads it while drawing, so it redraws after every update. */
   var frame by mutableLongStateOf(0L)
@@ -77,11 +79,11 @@ class GameViewModel(
     lastFrameNanos = frameTimeNanos
     if (screen == Screen.Playing && seconds > 0f) engine.update(seconds)
     for (event in engine.drainEvents()) {
-      effects.onEvent(event, engine)
+      animations.onEvent(event, engine)
       sounds.onEvent(event)
       if (event is GameEvent.GameOver) onGameOver()
     }
-    effects.update(seconds.coerceIn(0f, MAX_EFFECT_STEP), engine)
+    animations.update(seconds.coerceIn(0f, MAX_EFFECT_STEP), engine)
     publish()
   }
 
@@ -105,7 +107,7 @@ class GameViewModel(
 
   fun restart() {
     engine.restart()
-    effects.clear()
+    animations.clear()
     store.savedGame = null
     isNewBest = false
     screen = Screen.Playing
@@ -138,7 +140,7 @@ class GameViewModel(
       bestScore = engine.score
       store.bestScore = bestScore
       isNewBest = true
-      effects.celebrate(engine.config.boxWidth / 2, engine.config.boxHeight)
+      animations.particles.celebrate(engine.config.boxWidth / 2, engine.config.boxHeight)
       sounds.onNewBest()
     }
   }
