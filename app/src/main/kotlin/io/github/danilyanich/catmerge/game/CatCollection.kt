@@ -1,0 +1,23 @@
+package io.github.danilyanich.catmerge.game
+
+/** An absent tier is locked. Zero means the player has seen it but never merged a pair. */
+data class CatCollection(val counts: Map<CatTier, Int> = emptyMap(), val unseen: Boolean = false) {
+  fun discover(tier: CatTier): CatCollection =
+    if (tier in counts) this else CatCollection(counts + (tier to 0), unseen = true)
+
+  fun record(event: GameEvent): CatCollection =
+    when (event) {
+      is GameEvent.Dropped -> discover(event.tier)
+      is GameEvent.Merged -> {
+        val source = CatTier.entries[event.tier.ordinal - 1]
+        discover(event.tier).mergePair(source)
+      }
+      is GameEvent.LionsVanished -> mergePair(CatTier.LION)
+      else -> this
+    }
+
+  private fun mergePair(tier: CatTier): CatCollection {
+    val count = counts[tier] ?: 0
+    return CatCollection(counts + (tier to count + 1), unseen || tier !in counts)
+  }
+}

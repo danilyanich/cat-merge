@@ -2,6 +2,8 @@ package io.github.danilyanich.catmerge.data
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.danilyanich.catmerge.game.CatCollection
+import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.SavedGame
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.intOrNull
@@ -10,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** What the game remembers between starts. */
 interface GameStore {
+  var collection: CatCollection
   var bestScore: Int
   var soundOn: Boolean
   /** The running game, or null when there is nothing to continue. */
@@ -23,6 +26,13 @@ interface GameStore {
 class PreferencesGameStore(context: Context) : GameStore {
 
   private val preferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+
+  override var collection: CatCollection
+    get() = decodeCollection(preferences.getString("cat_counts", null), preferences.getBoolean("new_cats", false))
+    set(value) = preferences.edit {
+      putString("cat_counts", encodeCollection(value))
+      putBoolean("new_cats", value.unseen)
+    }
 
   override var bestScore: Int
     get() = preferences.getInt(KEY_BEST_SCORE, 0)
@@ -45,6 +55,20 @@ class PreferencesGameStore(context: Context) : GameStore {
     const val KEY_SOUND_ON = "sound_on"
     const val KEY_SAVED_GAME = "saved_game"
   }
+}
+
+internal fun encodeCollection(value: CatCollection) = Json.encodeToString(value.counts.mapKeys { it.key.name })
+
+internal fun decodeCollection(text: String?, unseen: Boolean): CatCollection {
+  if (text == null) return CatCollection()
+  val json = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return CatCollection()
+  val counts = buildMap {
+    for (tier in CatTier.entries) {
+      val count = (json[tier.name] as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull ?: continue
+      if (count >= 0) put(tier, count)
+    }
+  }
+  return CatCollection(counts, unseen && counts.isNotEmpty())
 }
 
 private val SaveJson = Json {

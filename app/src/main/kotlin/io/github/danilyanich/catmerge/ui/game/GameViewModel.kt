@@ -67,8 +67,17 @@ class GameViewModel(
 
   private var lastFrameNanos = 0L
 
+  var collection by mutableStateOf(store.collection)
+    private set
+
   init {
-    store.savedGame?.let(engine::restore)
+    store.savedGame?.let { saved ->
+      engine.restore(saved)
+      // Older builds saved the pile but had no collection. Recover visible cats without guessing counts.
+      for (cat in saved.cats) collection = collection.discover(cat.tier)
+      saved.biggestTier?.let { collection = collection.discover(it) }
+      if (collection != store.collection) store.collection = collection
+    }
     sounds.muted = !soundOn
     publish()
   }
@@ -78,13 +87,20 @@ class GameViewModel(
     val seconds = if (lastFrameNanos == 0L) 0f else (frameTimeNanos - lastFrameNanos) / NANOS_PER_SECOND
     lastFrameNanos = frameTimeNanos
     if (screen == Screen.Playing && seconds > 0f) engine.update(seconds)
+    handleEvents()
+    animations.update(seconds.coerceIn(0f, MAX_EFFECT_STEP), engine)
+    publish()
+  }
+
+  private fun handleEvents() {
+    val before = collection
     for (event in engine.drainEvents()) {
+      collection = collection.record(event)
       animations.onEvent(event, engine)
       sounds.onEvent(event)
       if (event is GameEvent.GameOver) onGameOver()
     }
-    animations.update(seconds.coerceIn(0f, MAX_EFFECT_STEP), engine)
-    publish()
+    if (collection != before) store.collection = collection
   }
 
   fun play() {
@@ -126,7 +142,8 @@ class GameViewModel(
   }
 
   fun drop() {
-    if (screen == Screen.Playing) engine.drop()
+    // Record a drop even if Android pauses the app before the next frame.
+    if (screen == Screen.Playing && engine.drop()) handleEvents()
   }
 
   override fun onCleared() {

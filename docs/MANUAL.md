@@ -540,13 +540,19 @@ runs three screens:
 
 `PreferencesGameStore`
 ([GameStore.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt))
-keeps three values in a SharedPreferences file named `cat_merge`:
+keeps these values in a SharedPreferences file named `cat_merge`:
 
 | Key | Type | Content |
 |---|---|---|
 | `best_score` | Int | The best score |
 | `sound_on` | Boolean | The sound setting |
 | `saved_game` | String | The running game as JSON |
+| `cat_counts` | JSON | Lifetime merges per unlocked tier. A missing tier is locked. |
+| `new_cats` | Boolean | The player has discovered a cat since the last gallery visit. |
+
+`CatCollection` credits one merge to the pair that joined, including two lions. Drops and merge
+results unlock their tiers at zero. An older save unlocks its visible cats and biggest merged cat.
+Earlier merge totals cannot be recovered. Restarting a round keeps the collection.
 
 - `SavedGame`
   ([SavedGame.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/SavedGame.kt))
