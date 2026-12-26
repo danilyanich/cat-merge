@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 /** A running game, saved when the app goes to the background and restored at the next start. */
 @Serializable
 data class SavedGame(
+  /** The format of this save. Every save writes it; a save without it counts as version 1. */
   val version: Int = CURRENT_VERSION,
   val score: Int,
   val time: Double,
@@ -15,7 +16,10 @@ data class SavedGame(
   val cats: List<SavedCat>,
 ) {
   companion object {
-    /** Raise this when the format changes; an older save then starts a fresh game instead. */
+    /**
+     * Raise this when old saves no longer fit the code: a field changes its meaning, or the box or
+     * the cats change their sizes. A save of another version then starts a fresh game instead.
+     */
     const val CURRENT_VERSION = 1
   }
 }

@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.core.content.edit
 import io.github.danilyanich.catmerge.game.SavedGame
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** What the game remembers between starts. */
 interface GameStore {
@@ -51,12 +54,23 @@ class PreferencesGameStore(context: Context) : GameStore {
   }
 }
 
-private val SaveJson = Json { ignoreUnknownKeys = true }
+private val SaveJson = Json {
+  ignoreUnknownKeys = true
+  // Writes `version` even though it equals its default value. Without this setting, no save names
+  // its version, and every save looks current to every later version of the app.
+  encodeDefaults = true
+}
 
 internal fun encodeSavedGame(saved: SavedGame): String = SaveJson.encodeToString(SavedGame.serializer(), saved)
 
-/** A damaged or outdated save starts a fresh game instead of crashing. */
-internal fun decodeSavedGame(text: String): SavedGame? =
-  runCatching { SaveJson.decodeFromString(SavedGame.serializer(), text) }
-    .getOrNull()
-    ?.takeIf { it.version == SavedGame.CURRENT_VERSION }
+/**
+ * Returns the saved game, or null when the save is damaged or comes from another version than
+ * [currentVersion]; the game then starts fresh instead of crashing. The saves of the first builds
+ * carry no version field, so a missing version counts as version 1.
+ */
+internal fun decodeSavedGame(text: String, currentVersion: Int = SavedGame.CURRENT_VERSION): SavedGame? =
+  runCatching {
+    val json = SaveJson.parseToJsonElement(text).jsonObject
+    val version = json["version"]?.jsonPrimitive?.intOrNull ?: 1
+    if (version == currentVersion) SaveJson.decodeFromJsonElement(SavedGame.serializer(), json) else null
+  }.getOrNull()

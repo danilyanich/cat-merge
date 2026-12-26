@@ -3,6 +3,7 @@ package io.github.danilyanich.catmerge.game
 import io.github.danilyanich.catmerge.data.decodeSavedGame
 import io.github.danilyanich.catmerge.data.encodeSavedGame
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,6 +61,39 @@ class SavedGameTest {
   fun theSaveSurvivesTheTripThroughJson() {
     val saved = playedEngine().snapshot()
     assertEquals(saved, decodeSavedGame(encodeSavedGame(saved)))
+  }
+
+  @Test
+  fun everySaveRecordsItsVersion() {
+    val text = encodeSavedGame(playedEngine().snapshot())
+    assertTrue("The save starts with ${text.take(30)}", text.contains("\"version\":${SavedGame.CURRENT_VERSION}"))
+  }
+
+  @Test
+  fun aSaveWithoutAVersionCountsAsVersionOne() {
+    // The format of the first builds, which wrote no version field.
+    val oldSave =
+      """
+      {"score":0,"time":3.5,"heldTier":"WHITE_KITTEN","nextTier":"GRAY_TABBY","aimX":7.0,"biggestTier":null,
+      "cats":[{"tier":"BLACK_KITTEN","x":3.0352173,"y":0.4277439,"angle":0.0,"vx":0.0,"vy":0.0,
+      "angularVelocity":0.0,"origin":"Dropped","age":3.5}]}
+      """
+        .trimIndent()
+
+    assertEquals(listOf(CatTier.BLACK_KITTEN), decodeSavedGame(oldSave, currentVersion = 1)?.cats?.map { it.tier })
+    assertNull("A later version starts fresh", decodeSavedGame(oldSave, currentVersion = 2))
+  }
+
+  @Test
+  fun eachVersionLoadsOnlyItsOwnSaves() {
+    val saved = playedEngine().snapshot()
+    val versionOne = encodeSavedGame(saved.copy(version = 1))
+    val versionTwo = encodeSavedGame(saved.copy(version = 2))
+
+    assertNotNull(decodeSavedGame(versionOne, currentVersion = 1))
+    assertNull("Version 2 starts fresh with a save of version 1", decodeSavedGame(versionOne, currentVersion = 2))
+    assertNotNull(decodeSavedGame(versionTwo, currentVersion = 2))
+    assertNull("Version 1 starts fresh with a save of version 2", decodeSavedGame(versionTwo, currentVersion = 1))
   }
 
   @Test

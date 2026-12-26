@@ -21,7 +21,7 @@ reliable.
 12. [Everyday tasks](#12-everyday-tasks)
 13. [Tuning guide](#13-tuning-guide)
 14. [Troubleshooting](#14-troubleshooting)
-15. [A known gap: the save version](#15-a-known-gap-the-save-version)
+15. [Changing the save format](#15-changing-the-save-format)
 16. [Glossary](#16-glossary)
 
 ## 1. The game in one page
@@ -545,7 +545,7 @@ runs three screens:
 ### Saving
 
 `PreferencesGameStore`
-([GameStore.kt:27](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L27))
+([GameStore.kt:30](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L30))
 keeps three values in a SharedPreferences file named `cat_merge`:
 
 | Key | Type | Content |
@@ -559,10 +559,12 @@ keeps three values in a SharedPreferences file named `cat_merge`:
   holds the score, the time, the held cat, the next cat, the aim, the biggest cat, and every cat in
   the box with its position, angle, speed, origin, and age.
 - kotlinx.serialization converts `SavedGame` to JSON and back
-  ([GameStore.kt:54](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L54)).
-- If a save is damaged, then `decodeSavedGame` returns null, and a fresh game starts
-  ([GameStore.kt:59](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L59)).
-  A bad save never crashes the app.
+  ([GameStore.kt:57](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L57)).
+- If a save is damaged or comes from another version, then `decodeSavedGame` returns null, and a
+  fresh game starts
+  ([GameStore.kt:71](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L71)).
+  A bad save never crashes the app. [Section 15](#15-changing-the-save-format) explains the
+  versions.
 - A game over and a restart both delete the save. The best score stays.
 - SharedPreferences reads synchronously. So a saved pile appears in the very first frame, with no
   empty frame before it.
@@ -570,11 +572,12 @@ keeps three values in a SharedPreferences file named `cat_merge`:
 - Android backup includes the data
   ([data_extraction_rules.xml](../app/src/main/res/xml/data_extraction_rules.xml)).
 
-A real save after three drops looks like this. The store keeps it on one line; here it is
-formatted, with rounded numbers:
+A save after three drops looks like this. The store keeps it on one line; here it is formatted,
+with rounded numbers:
 
 ```json
 {
+  "version": 1,
   "score": 0,
   "time": 3.5,
   "heldTier": "WHITE_KITTEN",
@@ -648,7 +651,7 @@ Android accepts an update only if it is signed with the same key as the installe
 
 ## 11. Tests
 
-All 57 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
+All 60 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
 the Mac in seconds.
 
 | Suite | Tests | What it checks |
@@ -658,7 +661,7 @@ the Mac in seconds.
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
-| [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 4 | A restored game equals the original and keeps playing; the save survives JSON; bad data is rejected |
+| [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
 | [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 6 | The play button, saving and restoring, the best score, the restart, the sound setting, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 8 | The faces, the pop, and the squash |
@@ -788,6 +791,9 @@ Rules for safe tuning:
   playing the old WAV files from its cache.
 - If you change the radii, then keep each level bigger than the level below it, and keep two lions
   narrower than the box. `CatTierTest` checks both rules.
+- If you change the radii or the size of the box, then also raise `CURRENT_VERSION`. Otherwise an
+  old saved pile loads into the new sizes, and its cats overlap
+  ([section 15](#15-changing-the-save-format)).
 - Some tests expect the default values, so run the tests after every change.
 - Play a few rounds on the tablet after each change. The numbers alone do not show how the game
   feels.
@@ -805,28 +811,39 @@ Rules for safe tuning:
 | The pause card shows after returning to the game | This is on purpose | Tap the play button |
 | Two cat icons on the tablet | The test build is installed | Uninstall the test build |
 
-## 15. A known gap: the save version
+## 15. Changing the save format
 
-`SavedGame` has a `version` field
-([SavedGame.kt:8](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/SavedGame.kt#L8)).
-The plan behind it: if the save format changes, you raise `CURRENT_VERSION`, and `decodeSavedGame`
-rejects the older saves
-([GameStore.kt:59](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L59)).
+Every save names the version of its format
+([SavedGame.kt:9](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/SavedGame.kt#L9)).
+The app loads only the saves of its own version, `CURRENT_VERSION`
+([SavedGame.kt:23](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/SavedGame.kt#L23)).
+For every other save, `decodeSavedGame` returns null, and a fresh game starts
+([GameStore.kt:71](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L71)).
 
-This mechanism has a gap. By default, kotlinx.serialization does not write a field whose value
-equals its default. Only the `encodeDefaults` setting changes that. The field `version` defaults to
-`CURRENT_VERSION`, so no save on the tablet contains a version at all. The real save in
-[section 9](#saving) shows this: it has no `version` field. Suppose `CURRENT_VERSION` becomes 2
-later. Then an old save would read as version 2 and pass the check. The test
-`aDamagedOrOutdatedSaveStartsAFreshGame`
-([SavedGameTest.kt:66](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt#L66))
-misses this case, because it writes a version that is not the default, and the encoder keeps such a
-value.
+Raise `CURRENT_VERSION` by one if old saves no longer fit the code. Three examples:
 
-Nothing is broken today, because the format has only one version. The gap matters only at the first
-format change. A small fix closes it: `Json { encodeDefaults = true; ignoreUnknownKeys = true }` at
-[GameStore.kt:54](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L54),
-plus a test that checks that a new save contains `"version":1`.
+- A field of `SavedGame` or `SavedCat` changes its meaning.
+- The box changes its size.
+- The cats change their sizes.
+
+If the tablet holds a saved game during such an update, then that game starts fresh once. The best
+score and the sound setting stay, because they live outside the save.
+
+Two kinds of change need no raise. If a new field has a default value, then an old save gets that
+default. If a field disappears, then the decoder ignores it in old saves.
+
+Two details make the version check reliable:
+
+- By default, kotlinx.serialization does not write a field whose value equals its default value.
+  The setting `encodeDefaults = true` makes every save write its version
+  ([GameStore.kt:61](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L61)).
+- The saves of the first builds carry no version field. The decoder counts a missing version as
+  version 1
+  ([GameStore.kt:74](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L74)).
+  So a later version rejects these old saves too.
+
+`SavedGameTest` checks these rules: every save names its version, a save without a version counts as
+version 1, and each version loads only its own saves.
 
 ## 16. Glossary
 
