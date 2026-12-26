@@ -71,7 +71,7 @@ MainActivity                      Android entry point, full screen
         ├── GameEngine            rules: aim, drop, merge, score, warning
         │   └── JBox2dPhysics → JBox2D world (circles in a box)
         ├── CatAnimations               particles and landing squashes
-        ├── SoundPlayer           Android SoundPool: 6 synthesized sounds, 2 meows
+        ├── SoundDirector           Android SoundPool: 6 synthesized sounds, 2 meows
         └── PreferencesGameStore  SharedPreferences with JSON
 ```
 
@@ -84,7 +84,7 @@ The Kotlin sources live under
 | [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameScreenPreviews`, `CatAnimations`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `Particles`, `EffectsRenderer`, `CatMood`, `Overlays`, `GameIcons` | The screen | Yes |
 | [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatLook`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings | Compose graphics only |
 | [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color`, `Theme` | The fixed colors | Yes |
-| [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundPlayer`, `SoundSynth` | Sound | Only `SoundPlayer` |
+| [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundDirector`, `SoundPlayer`, `SoundCache`, `SoundSynth` | Sound | Only `SoundPlayer` |
 | [`data/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/) | `GameStore` | Saving | Only `PreferencesGameStore` |
 | (root) | [`MainActivity`](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt) | The entry point | Yes |
 
@@ -123,7 +123,7 @@ A good reading order:
    and [`ui/art/CatPainter.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatPainter.kt):
    the drawing.
 8. [`ui/game/Particles.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Particles.kt)
-   and [`audio/SoundPlayer.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt):
+   and [`audio/SoundDirector.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt):
    the reactions to events.
 9. [`data/GameStore.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt):
    the saving.
@@ -140,7 +140,7 @@ A good reading order:
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
-3. `MainActivity` asks Android for its `GameViewModel` and passes it a `SoundPlayer` and a
+3. `MainActivity` asks Android for its `GameViewModel` and passes it a `SoundDirector` and a
    `PreferencesGameStore`. It passes the view model to `GameScreen`. Android keeps the view model alive through rotations.
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
@@ -241,12 +241,12 @@ Code: [GameEngine.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game
 [WeightedPick.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/WeightedPick.kt)
 
 **Step 10: the effects and the sounds react.** Back in `onFrame`, the view model collects every
-event from the engine. Each event goes to `CatAnimations.onEvent` and to `SoundPlayer.onEvent`. A
+event from the engine. Each event goes to `CatAnimations.onEvent` and to `SoundDirector.onEvent`. A
 `GameOver` event also changes the screen.
 
 Code: [GameViewModel.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt),
 [Particles.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Particles.kt),
-[SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt)
+[SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt)
 
 | Event | On the screen | Sound |
 |---|---|---|
@@ -472,16 +472,16 @@ The game has two kinds of sound:
 | UhOh | The notes E5, C5 | A warning starts |
 | Lullaby | The notes G4, E4, C4 | The game is over |
 
-**The first start.** `SoundPlayer.synthFile`
-([SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt))
-renders each synthesized sound into a WAV file in the folder `cache/sounds/v1/`. Later starts reuse
-these files. If the cache is cleared, then the game renders them again. The sound files take about
+**The first start.** `SoundCache.file`
+([SoundCache.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundCache.kt))
+renders each synthesized sound into a WAV file in the folder `cache/sounds/<lastUpdateTime>/`. Later starts reuse
+these files. Each install or update replaces the previous sound folder. If the cache is cleared, then the game renders them again. The sound files take about
 330 kB of the 737 kB cache on the tablet. The rest probably comes from Android's graphics caches.
 
 **Playback.** `SoundPlayer`
 ([SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt))
-loads all 8 sounds into an Android `SoundPool` with 8 streams. `onEvent`
-([SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt))
+loads all 8 sounds into an Android `SoundPool` with 8 streams. `SoundDirector.onEvent`
+([SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt))
 picks the sound, the volume, and the playback speed for each event.
 
 - A kitten meows high and fast, and a lion meows low and slow. `meowRate`
@@ -491,7 +491,7 @@ picks the sound, the volume, and the playback speed for each event.
   [GameSounds.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/GameSounds.kt)).
 - The player hears at most one meow per 150 ms. So a quick chain of merges pops every time but
   meows only now and then
-  ([SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt)).
+  ([SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt)).
 
 **Volume.** The tablet's volume buttons change the media volume, and the game plays on the media
 volume
@@ -645,11 +645,12 @@ Android accepts an update only if it is signed with the same key as the installe
 
 ## 11. Tests
 
-All 61 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
+All 65 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
 the Mac in seconds.
 
 | Suite | Tests | What it checks |
 |---|---|---|
+| [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 4 | Event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
 | [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 16 | Drops, landings, the tower fix, the aim limits, merges, chains, lions, the warning, the grace time, the fixed steps, the guide line, the restart, the same result for the same seed |
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
@@ -773,15 +774,13 @@ adb shell pm clear io.github.danilyanich.catmerge
 | Different points | The formula, and the lion bonus | [CatTier.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/CatTier.kt), [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | Different colors or patterns | The looks | [CatLook.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatLook.kt) |
 | Different face timings | `HAPPY_SECONDS`, `SLEEP_AFTER_SECONDS` | [CatMood.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/CatMood.kt) |
-| Different volumes or pitches | The calls in `onEvent` | [SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt) |
-| Different synthesized sounds | `SoundSynth.render`, then raise `SYNTH_VERSION` | [SoundSynth.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundSynth.kt), [SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt) |
+| Different volumes or pitches | The calls in `onEvent` | [SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt) |
+| Different synthesized sounds | `SoundSynth.render`, then reinstall | [SoundSynth.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundSynth.kt), [SoundCache.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundCache.kt) |
 
 Rules for safe tuning:
 
 - `GameConfig` checks its values at start. If a check fails, then the app stops at start with a
   clear message.
-- If you change a synthesized sound, then also raise `SYNTH_VERSION`. Otherwise the tablet keeps
-  playing the old WAV files from its cache.
 - If you change the radii, then keep each level bigger than the level below it, and keep two lions
   narrower than the box. `CatTierTest` checks both rules.
 - If you change the radii or the size of the box, then also raise `CURRENT_VERSION`. Otherwise an

@@ -2,10 +2,12 @@ package io.github.danilyanich.catmerge
 
 import android.media.AudioManager
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.danilyanich.catmerge.audio.SoundDirector
 import io.github.danilyanich.catmerge.audio.SoundPlayer
 import io.github.danilyanich.catmerge.data.PreferencesGameStore
 import io.github.danilyanich.catmerge.ui.game.GameViewModel
@@ -25,7 +27,10 @@ class MainActivity : ComponentActivity() {
     hideSystemBars()
     setContent {
       val game = viewModel {
-        GameViewModel(sounds = SoundPlayer(applicationContext), store = PreferencesGameStore(applicationContext))
+        GameViewModel(
+          sounds = SoundDirector(SoundPlayer(applicationContext), SystemClock::uptimeMillis),
+          store = PreferencesGameStore(applicationContext),
+        )
       }
       CatMergeTheme { GameScreen(game) }
     }

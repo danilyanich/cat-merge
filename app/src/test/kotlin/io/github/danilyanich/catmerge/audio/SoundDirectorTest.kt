@@ -1,0 +1,70 @@
+package io.github.danilyanich.catmerge.audio
+
+import io.github.danilyanich.catmerge.game.CatTier
+import io.github.danilyanich.catmerge.game.GameEvent
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class SoundDirectorTest {
+  @get:Rule val temp = TemporaryFolder()
+  private var now = 0L
+  private val cues = mutableListOf<String>()
+  private val output = object : SoundOutput {
+    override fun play(sound: SynthSound, volume: Float, rate: Float) {
+      cues += sound.name
+    }
+
+    override fun meow(volume: Float, rate: Float) {
+      cues += "Meow"
+    }
+
+    override fun release() = Unit
+  }
+  private val director = SoundDirector(output) { now }
+  private val merge = GameEvent.Merged(1, CatTier.GRAY_TABBY, 1f, 1f, 30)
+
+  @Test
+  fun chainsKeepEveryPopButSpaceOutMeows() {
+    director.onEvent(merge)
+    now = 149
+    director.onEvent(merge)
+    now = 150
+    director.onEvent(merge.copy(tier = CatTier.LION))
+    assertEquals(listOf("Pop", "Meow", "Pop", "Pop", "Meow", "Chime"), cues)
+  }
+
+  @Test
+  fun mutedEventsDoNotConsumeTheNextMeow() {
+    director.muted = true
+    director.onEvent(merge)
+    director.onNewBest()
+    assertTrue(cues.isEmpty())
+    director.muted = false
+    director.onEvent(GameEvent.LionsVanished(1f, 1f, 1000))
+    assertEquals(listOf("Chime", "Meow"), cues)
+  }
+
+  @Test
+  fun dropsLandingsWarningsAndRecordsHaveDistinctCues() {
+    director.onEvent(GameEvent.Dropped(merge.tier, 1f))
+    director.onEvent(GameEvent.Landed(1, merge.tier, 1f, 1f, 8f))
+    director.onEvent(GameEvent.WarningStarted)
+    director.onEvent(GameEvent.WarningEnded)
+    director.onEvent(GameEvent.GameOver(30))
+    director.onNewBest()
+    assertEquals(listOf("Drop", "Land", "UhOh", "Lullaby", "Chime"), cues)
+  }
+
+  @Test
+  fun anUpdateReplacesCachedAudio() {
+    val old = SoundCache(temp.root, 1).file(SynthSound.Pop)
+    assertTrue(old.isFile)
+    val fresh = SoundCache(temp.root, 2).file(SynthSound.Pop)
+    assertFalse(old.exists())
+    assertTrue(fresh.length() > 44)
+  }
+}
