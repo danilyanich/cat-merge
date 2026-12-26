@@ -83,7 +83,7 @@ The Kotlin sources live under
 | [`game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/) | `GameEngine`, `GameState`, `GameConfig`, `CatTier`, `Cat`, `GameEvent`, `JBox2dPhysics`, `WeightedPick`, `SavedGame` | Rules and physics | No |
 | [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameScreenPreviews`, `CatAnimations`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `Particles`, `EffectsRenderer`, `CatMood`, `Overlays`, `GameIcons` | The screen | Yes |
 | [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatLook`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings | Compose graphics only |
-| [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color`, `Theme` | The fixed colors | Yes |
+| [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color` | The fixed colors | Yes |
 | [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundDirector`, `SoundPlayer`, `SoundCache`, `SoundSynth` | Sound | Only `SoundPlayer` |
 | [`data/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/) | `GameStore` | Saving | Only `PreferencesGameStore` |
 | (root) | [`MainActivity`](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt) | The entry point | Yes |
@@ -136,7 +136,7 @@ A good reading order:
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt),
    [themes.xml](../app/src/main/res/values/themes.xml)
 
-2. `setContent` shows `GameScreen` inside `CatMergeTheme`.
+2. `setContent` shows `GameScreen`. `ScoreNumber` uses Compose Foundation’s `BasicText`.
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
@@ -593,7 +593,7 @@ with rounded numbers:
 - `MainActivity`
   ([MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt))
   hides the system bars (immersive mode), connects the volume buttons to the media volume, and
-  shows `GameScreen` inside `CatMergeTheme`.
+  shows `GameScreen`. `ScoreNumber` uses Compose Foundation’s `BasicText`.
 - `AndroidManifest.xml` has no orientation lock and declares no permissions. It removes a permission
   that the androidx.core library would otherwise add
   ([AndroidManifest.xml](../app/src/main/AndroidManifest.xml)).

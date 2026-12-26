@@ -6,16 +6,15 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.danilyanich.catmerge.audio.SoundDirector
 import io.github.danilyanich.catmerge.audio.SoundPlayer
 import io.github.danilyanich.catmerge.data.PreferencesGameStore
-import io.github.danilyanich.catmerge.ui.game.GameViewModel
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import io.github.danilyanich.catmerge.ui.game.GameScreen
-import io.github.danilyanich.catmerge.ui.theme.CatMergeTheme
+import io.github.danilyanich.catmerge.ui.game.GameViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -32,7 +31,7 @@ class MainActivity : ComponentActivity() {
           store = PreferencesGameStore(applicationContext),
         )
       }
-      CatMergeTheme { GameScreen(game) }
+      GameScreen(game)
     }
   }
 

@@ -8,7 +8,6 @@ import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.game.GameEvent
 import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
-import io.github.danilyanich.catmerge.ui.theme.CatMergeTheme
 
 /** A settled pile with one cat of each of the levels 1 to 9. */
 internal fun previewEngine(config: GameConfig = GameConfig()): GameEngine =
@@ -35,7 +34,7 @@ private fun previewState(engine: GameEngine, screen: Screen, score: Int = 1230, 
 @Composable
 private fun PreviewScreen(engine: GameEngine, animations: CatAnimations = remember { CatAnimations() }, state: HudState) {
   animations.update(0f, engine)
-  CatMergeTheme { GameScreenContent(engine, animations, { 0L }, state, GameActions()) }
+  GameScreenContent(engine, animations, { 0L }, state, GameActions())
 }
 
 // The sizes match the Lenovo Idea Tab Plus with its display-size setting (about 1506 x 941 dp).

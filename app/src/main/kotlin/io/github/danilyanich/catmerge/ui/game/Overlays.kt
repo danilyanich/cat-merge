@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,8 +39,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.danilyanich.catmerge.game.CatTier
@@ -106,7 +108,7 @@ internal fun GameOverOverlay(score: Int, bestScore: Int, isNewBest: Boolean, big
           drawCat(sprites = null, tier = biggestTier, center = center, radius = size.minDimension * 0.33f, face = CatFace.Happy)
         }
       }
-      Text(text = score.toString(), fontSize = 96.sp, fontWeight = FontWeight.Black, color = Ink)
+      ScoreNumber(score, 96.sp)
       Box(contentAlignment = Alignment.Center) {
         if (isNewBest) SunBurst(Modifier.size(150.dp))
         BestScore(bestScore, size = 52.dp)
@@ -120,12 +122,26 @@ internal fun GameOverOverlay(score: Int, bestScore: Int, isNewBest: Boolean, big
   }
 }
 
+@Composable
+internal fun ScoreNumber(score: Int, size: TextUnit, best: Boolean = false) {
+  BasicText(
+    text = score.toString(),
+    style = TextStyle(
+      fontSize = size,
+      fontWeight = if (best) FontWeight.Bold else FontWeight.Black,
+      color = if (best) Ink.copy(alpha = 0.85f) else Ink,
+      letterSpacing = 0.5.sp,
+      lineHeight = 24.sp,
+    ),
+  )
+}
+
 /** A crown with the best score next to it. */
 @Composable
 internal fun BestScore(bestScore: Int, size: Dp, modifier: Modifier = Modifier) {
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(size * 0.2f)) {
     GameIconView(GameIcon.Crown, CrownGold, Modifier.size(size))
-    Text(text = bestScore.toString(), fontSize = (size.value * 0.8f).sp, fontWeight = FontWeight.Bold, color = Ink.copy(alpha = 0.85f))
+    ScoreNumber(bestScore, (size.value * 0.8f).sp, best = true)
   }
 }
 
