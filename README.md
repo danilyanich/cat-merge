@@ -5,6 +5,8 @@ The player drops a cat into a box. When two equal cats touch, they merge into th
 
 This is a private family project: no ads, no network access, no analytics, and no permissions.
 
+The [manual](docs/MANUAL.md) explains how the game, the code, and the tools work.
+
 ## Requirements
 
 | Software | Install |
@@ -85,6 +87,7 @@ release builds stay unsigned.
 | `app/src/main/res/raw/` | The two meow recordings (sources in `CREDITS.md`) |
 | `app/src/test/kotlin/` | JVM unit tests |
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
+| `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
 
 ## Technical notes
 

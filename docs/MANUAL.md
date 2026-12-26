@@ -1,0 +1,849 @@
+# Cat Merge manual
+
+This manual explains how Cat Merge works: the game, the code, the tools, and the everyday tasks.
+Every link opens a file in this repository. A link with a line number points to the code at the
+time of writing. If the code changes, then a line number can drift, but the function names stay
+reliable.
+
+## Contents
+
+1. [The game in one page](#1-the-game-in-one-page)
+2. [The map of the project](#2-the-map-of-the-project)
+3. [Walkthrough A: the app starts](#3-walkthrough-a-the-app-starts)
+4. [Walkthrough B: one tap, from the finger to the meow](#4-walkthrough-b-one-tap-from-the-finger-to-the-meow)
+5. [The rules engine](#5-the-rules-engine)
+6. [The physics](#6-the-physics)
+7. [Drawing](#7-drawing)
+8. [Sound](#8-sound)
+9. [Screens, pausing, and saving](#9-screens-pausing-and-saving)
+10. [The app shell and the build](#10-the-app-shell-and-the-build)
+11. [Tests](#11-tests)
+12. [Everyday tasks](#12-everyday-tasks)
+13. [Tuning guide](#13-tuning-guide)
+14. [Troubleshooting](#14-troubleshooting)
+15. [A known gap: the save version](#15-a-known-gap-the-save-version)
+16. [Glossary](#16-glossary)
+
+## 1. The game in one page
+
+The player drops cats into a cardboard box. If two equal cats touch, then they merge into one cat
+of the next level. Every merge earns points. The game has 11 levels, and the dropper hands out
+only the 5 smallest cats.
+
+A yarn string crosses the box near the top and marks the danger line. If a cat stays above the
+yarn line for 2 seconds, then the game ends.
+
+| Level | Cat | Code name | Radius (units) | Points for a merge into it | Chance in the dropper |
+|---|---|---|---|---|---|
+| 1 | Black kitten | `BLACK_KITTEN` | 0.42 | – | 30 % |
+| 2 | White kitten | `WHITE_KITTEN` | 0.52 | 10 | 25 % |
+| 3 | Gray tabby | `GRAY_TABBY` | 0.64 | 30 | 20 % |
+| 4 | Ginger tabby | `GINGER_TABBY` | 0.78 | 60 | 15 % |
+| 5 | Siamese | `SIAMESE` | 0.94 | 100 | 10 % |
+| 6 | Tuxedo | `TUXEDO` | 1.12 | 150 | – |
+| 7 | Calico | `CALICO` | 1.33 | 210 | – |
+| 8 | Sphynx | `SPHYNX` | 1.57 | 280 | – |
+| 9 | Persian | `PERSIAN` | 1.84 | 360 | – |
+| 10 | Tiger | `TIGER` | 2.14 | 450 | – |
+| 11 | Lion | `LION` | 2.48 | 550 | – |
+
+Two lions do not make a bigger cat. Instead, they leave the box together, and the player gets
+1000 points.
+
+More rules:
+
+- The finger moves the dropper. If the finger lifts, then the cat drops.
+- The next cat appears in the dropper 0.5 seconds after a drop.
+- A bubble in the HUD shows the cat that comes after the held cat.
+- A dotted guide line shows where the held cat will land.
+- A freshly dropped cat does not count for the yarn line during its first second. A cat that falls
+  past the yarn line therefore does not start the warning.
+- During the warning, the yarn line glows and turns red, and every cat looks worried.
+- When the game ends, every cat falls asleep. A card shows the biggest cat, the score, and the best
+  score.
+
+The screens show numbers but no words. Every button is a picture, because the player is a child.
+
+## 2. The map of the project
+
+```
+MainActivity                      Android entry point, full screen
+└── GameScreen (Compose)          touch input, frame loop, HUD, overlays
+    └── GameViewModel             screens, saving, best score, sound setting
+        ├── GameEngine            rules: aim, drop, merge, score, warning
+        │   └── CatPhysics        small interface
+        │       └── JBox2dPhysics → JBox2D world (circles in a box)
+        ├── Effects               particles and landing squashes
+        ├── SoundPlayer           Android SoundPool: 6 synthesized sounds, 2 meows
+        └── PreferencesGameStore  SharedPreferences with JSON
+```
+
+The Kotlin sources live under
+[`app/src/main/kotlin/io/github/danilyanich/catmerge/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/).
+
+| Folder | Files | Job | Uses Android? |
+|---|---|---|---|
+| [`game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/) | `GameEngine`, `GameConfig`, `CatTier`, `Cat`, `GameEvent`, `CatPhysics`, `JBox2dPhysics`, `WeightedPick`, `SavedGame` | Rules and physics | No |
+| [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `Effects`, `EffectsRenderer`, `CatMood`, `Overlays`, `GameIcons` | The screen | Yes |
+| [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatLook`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings | Compose graphics only |
+| [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color`, `Theme` | The fixed colors | Yes |
+| [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundPlayer`, `SoundSynth` | Sound | Only `SoundPlayer` |
+| [`data/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/) | `GameStore` | Saving | Only `PreferencesGameStore` |
+| (root) | [`MainActivity`](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt) | The entry point | Yes |
+
+Most of the code follows from three ideas:
+
+1. **World units.** The engine does not know about pixels. The box is 10 units wide, the floor is
+   at y = 0, and y points up. `StageLayout` converts world units into screen pixels. On the tablet,
+   one unit is about 99 pixels in landscape and about 129 pixels in portrait.
+2. **Fixed steps.** The physics always moves forward in steps of 1/180 second. A 90 Hz frame runs
+   2 steps, and a 60 Hz frame runs 3 steps. So the physics behaves the same at every frame rate.
+3. **Events.** The engine does not play sounds or draw effects. It only records what happens as
+   `GameEvent` values. Once per frame, the view model passes every event to the effects and to the
+   sounds.
+
+The `game/` folder does not depend on any other folder. So JVM tests can check the rules on the
+Mac, without the tablet.
+
+A good reading order:
+
+1. [`game/CatTier.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/CatTier.kt) and
+   [`game/GameConfig.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt):
+   the levels and the tuning values.
+2. [`game/Cat.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/Cat.kt) and
+   [`game/GameEvent.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEvent.kt):
+   the data.
+3. [`game/GameEngine.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt):
+   the rules.
+4. [`game/JBox2dPhysics.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt):
+   the physics.
+5. [`ui/game/GameViewModel.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt):
+   the screens and the per-frame logic.
+6. [`ui/game/GameScreen.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt):
+   the input and the layers.
+7. [`ui/game/StageRenderer.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt),
+   then [`ui/art/CatSprites.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt)
+   and [`ui/art/CatPainter.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatPainter.kt):
+   the drawing.
+8. [`ui/game/Effects.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Effects.kt)
+   and [`audio/SoundPlayer.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt):
+   the reactions to events.
+9. [`data/GameStore.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt):
+   the saving.
+
+## 3. Walkthrough A: the app starts
+
+1. Android starts `MainActivity`, and the window shows the room color at once, so there is no white
+   flash. The activity hides the system bars and connects the volume buttons to the media volume.
+
+   Code: [MainActivity.kt:16](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt#L16),
+   [themes.xml:5](../app/src/main/res/values/themes.xml#L5)
+
+2. `setContent` shows `GameScreen` inside `CatMergeTheme`.
+
+   Code: [MainActivity.kt:22](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt#L22)
+
+3. `GameScreen` asks Android for its `GameViewModel` and passes it a `SoundPlayer` and a
+   `PreferencesGameStore`. Android keeps the view model alive through rotations.
+
+   Code: [GameScreen.kt:59](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt#L59)
+
+4. `SoundPlayer` creates the SoundPool and loads the 2 meows. Then it loads the 6 synthesized
+   sounds. On the very first start, it renders these sounds into WAV files in the cache before it
+   loads them.
+
+   Code: [SoundPlayer.kt:19](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt#L19)
+
+5. The view model restores the saved game, if one exists, and applies the sound setting. The screen
+   starts as `Paused`.
+
+   Code: [GameViewModel.kt:70](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt#L70)
+
+6. The frame loop starts. The pause card appears over the box, and a restored pile is visible behind
+   the card.
+
+## 4. Walkthrough B: one tap, from the finger to the meow
+
+In this example, the tablet runs at 90 Hz. The player touches the screen, moves the finger, and
+lifts it. The cat lands on an equal cat, and the two cats merge.
+
+**Step 1: the frame loop runs.** `GameScreen` runs a loop that never ends. On every display frame,
+the loop calls `GameViewModel.onFrame` with the frame time.
+
+Code: [GameScreen.kt:64](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt#L64),
+[GameViewModel.kt:77](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt#L77)
+
+**Step 2: the finger touches the screen.** The touch handler of the stage waits for a touch. If the
+game is not running, then it ignores the touch. Otherwise, it converts the finger position from
+pixels into world units and aims the dropper. `GameEngine.aim` keeps the held cat between the walls.
+
+Code: [GameScreen.kt:164](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt#L164),
+[StageLayout.kt:80](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt#L80),
+[GameEngine.kt:87](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L87)
+
+**Step 3: the finger moves.** Every move aims again, so the dropper follows the finger. The guide
+line ends where the held cat would first touch a cat or the floor. `GameEngine.landingBottom`
+computes this height with circle geometry.
+
+Code: [GameEngine.kt:127](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L127),
+[StageRenderer.kt:66](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt#L66)
+
+**Step 4: the finger lifts.** The handler calls `GameViewModel.drop`, which calls `GameEngine.drop`.
+The engine shifts the drop sideways by a random amount of at most 0.04 units. Without this offset,
+cats dropped on exactly the same spot balance in a perfect tower. Then the engine creates the cat at
+the dropper height, starts the 0.5-second cooldown, and records a `Dropped` event.
+
+Code: [GameViewModel.kt:129](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt#L129),
+[GameEngine.kt:94](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L94)
+
+`GameEngine.spawn` creates two objects: a `Cat` for the rules and the drawing, and a body in the
+JBox2D world. The cat id links the two.
+
+Code: [GameEngine.kt:214](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L214),
+[JBox2dPhysics.kt:49](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt#L49)
+
+**Step 5: the next frame arrives.** About 11 ms later, `onFrame` measures the time since the last
+frame and calls `GameEngine.update`. `update` adds this time to an accumulator. It then runs fixed
+steps of 1/180 second while the accumulator holds enough time. At 90 Hz, that is 2 steps per frame.
+
+Code: [GameEngine.kt:109](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L109)
+
+**Step 6: one step runs.** Every step does five things, always in this order:
+
+1. JBox2D moves every body by 1/180 second.
+2. `syncCats` copies the new positions and speeds into the `Cat` objects. It also keeps the old
+   positions for smooth drawing.
+3. `processMerges` merges equal cats that touch.
+4. `updateCooldown` puts the next cat into the dropper when the cooldown ends.
+5. `updateWarning` checks the yarn line.
+
+Code: [GameEngine.kt:203](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L203)
+
+**Step 7: the cat lands.** In free fall, the speed changes only a little per step. Suppose a cat
+falls faster than 3 units per second, and its fall slows by more than 2 units per second within one
+step. Then the cat has hit something, and `syncCats` records a `Landed` event with the impact speed.
+Each dropped cat reports only its first landing.
+
+Code: [GameEngine.kt:255](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L255)
+
+**Step 8: two equal cats merge.** `processMerges` asks the physics for every pair of cats that
+touch. For each pair of equal cats, `merge` removes both and creates a cat of the next level at
+their midpoint. The new cat moves with the average speed of the two old cats. The score grows by the
+points of the new cat, and the engine records a `Merged` event. A cat can take part in only one
+merge per step. The new cat can merge again in a later step, so chains of merges happen on their
+own. If both cats are lions, then both vanish, the score grows by 1000, and the engine records
+`LionsVanished`.
+
+Code: [GameEngine.kt:271](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L271),
+[GameEngine.kt:286](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L286),
+[JBox2dPhysics.kt:103](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt#L103)
+
+**Step 9: the dropper refills.** After 0.5 seconds, `updateCooldown` moves the next cat into the
+dropper. A weighted random pick chooses the new next cat.
+
+Code: [GameEngine.kt:320](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L320),
+[WeightedPick.kt:6](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/WeightedPick.kt#L6)
+
+**Step 10: the effects and the sounds react.** Back in `onFrame`, the view model collects every
+event from the engine. Each event goes to `Effects.onEvent` and to `SoundPlayer.onEvent`. A
+`GameOver` event also changes the screen.
+
+Code: [GameViewModel.kt:81](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt#L81),
+[Effects.kt:80](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Effects.kt#L80),
+[SoundPlayer.kt:37](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt#L37)
+
+| Event | On the screen | Sound |
+|---|---|---|
+| `Dropped` | – | A soft "plip" |
+| `Landed` | A squash; dust after a fast fall | A thump: louder for faster cats, deeper for bigger cats |
+| `Merged` | A ring, hearts, paws, sparkles, and "+points" | A pop and a meow; a new lion also gets a chime |
+| `LionsVanished` | A white flash, confetti, hearts, and "+1000" | A chime and a very deep meow |
+| `WarningStarted` | The yarn glows; the drawing reads this from the engine | "Uh-oh" |
+| `WarningEnded` | – | – |
+| `GameOver` | Every cat sleeps; the drawing reads this from the engine | A lullaby |
+
+**Step 11: the view model publishes.** `publish` increases the `frame` counter. It also copies the
+score, the next cat, and the biggest cat into Compose state.
+
+Code: [GameViewModel.kt:153](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt#L153)
+
+**Step 12: the screen draws.** The stage canvas reads `frame` inside its drawing code. So Compose
+redraws the stage after every update, without a new layout pass. `drawStage` draws the dropper,
+every cat, the yarn line, and the particles. Each cat is drawn between its last two physics
+positions, so the motion stays smooth at every frame rate.
+
+Code: [GameScreen.kt:182](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt#L182),
+[StageRenderer.kt:21](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt#L21),
+[Cat.kt:55](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/Cat.kt#L55)
+
+Every cat goes through `drawCat`: a cached bitmap of the body, plus a face that is drawn fresh each
+frame. `catFace` picks the face. A cat that comes from a merge pops in with `popScale`. A landed cat
+squashes with `squashX` and `squashY`.
+
+Code: [CatSprites.kt:58](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt#L58),
+[CatMood.kt:26](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/CatMood.kt#L26)
+
+Then the loop starts again at step 1. Everything else in the app exists to support this loop.
+
+## 5. The rules engine
+
+`GameEngine` ([GameEngine.kt:15](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L15))
+holds the whole state of a game. It contains no Android code. The UI calls it only from the main
+thread.
+
+| Member | Job |
+|---|---|
+| `aim(x)` | Moves the dropper ([GameEngine.kt:87](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L87)) |
+| `drop()` | Drops the held cat; returns false during the cooldown ([GameEngine.kt:94](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L94)) |
+| `update(frameSeconds)` | Moves the game forward in fixed steps ([GameEngine.kt:109](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L109)) |
+| `landingBottom(x, radius)` | Finds where the guide line ends ([GameEngine.kt:127](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L127)) |
+| `drainEvents()` | Returns the events since the last call, then forgets them ([GameEngine.kt:138](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L138)) |
+| `restart()` | Empties the box ([GameEngine.kt:146](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L146)) |
+| `snapshot()`, `restore(saved)` | Saves and loads a game ([GameEngine.kt:161](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L161), [GameEngine.kt:176](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L176)) |
+| `cats`, `score`, `phase`, `heldTier`, `nextTier`, `aimX`, `biggestTier` | The state that the screen shows |
+| `isWarning`, `warningProgress` | The state of the yarn-line warning |
+| `interpolation` | How far real time is past the last step, from 0 to 1 ([GameEngine.kt:79](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L79)) |
+
+**Time.** `update` counts every frame as 0.1 second at most, so a long pause never makes the cats
+jump. It also runs at most 12 steps per frame. If a frame hits that limit, then the game slows down
+for a moment instead of catching up
+([GameEngine.kt:119](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L119)).
+
+**The warning.** In every step, `updateWarning`
+([GameEngine.kt:330](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L330))
+looks for a cat whose top is above `dangerLineY`. Freshly dropped cats do not count during their
+first second. If such a cat exists, then the warning time grows. If the warning time reaches
+2 seconds, then the phase becomes `GameOver`. If no cat is above the line anymore, then the warning
+time goes back to zero at once.
+
+**Rest.** If a cat moves slower than 0.05 units per second, then `syncCats` records when its rest
+started (`Cat.restingSince`). The drawing uses this for the sleepy face.
+
+**Randomness.** The engine takes a seed
+([GameEngine.kt:24](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt#L24)).
+The same seed with the same inputs gives the same pile, and a test checks this. The app uses the
+clock as the seed, so every game is different.
+
+**Tuning values.** `GameConfig`
+([GameConfig.kt:8](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L8))
+holds every number for the rules and the physics. Its `init` block checks the values at start
+([GameConfig.kt:47](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L47)).
+
+## 6. The physics
+
+The engine talks to the physics only through the small interface `CatPhysics`
+([CatPhysics.kt:7](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/CatPhysics.kt#L7)).
+The interface can add a body, remove a body, clear the world, step, read a body, and list the
+touching pairs. So a different physics library could replace JBox2D without any change to the rules.
+
+`JBox2dPhysics`
+([JBox2dPhysics.kt:14](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt#L14))
+implements this interface with JBox2D 2.2.1.1. JBox2D is a pure-Java version of Box2D, so it needs
+no native code.
+
+- **The world.** Gravity is 40 units per second squared, pointing down. That is stronger than real
+  gravity, so the box feels like a small cardboard box.
+- **The box.** The floor and the two walls are rectangles, 1 unit thick. A thin edge could let a
+  fast cat slip through. The walls are 3 times as tall as the box, so no cat can leave the box
+  sideways
+  ([JBox2dPhysics.kt:28](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt#L28)).
+- **The cats.** Every cat is a circle. Its density is `radius ^ -1`, so a lion weighs about as much
+  as 6 kittens instead of about 35. Box2D stacks stay stable with such mass ratios
+  ([GameConfig.kt:37](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L37)).
+- **The material.** Friction is 0.4. Restitution (bounciness) is 0.15.
+- **Sleep.** Box2D stops simulating a body that rests. When a body disappears in a merge, Box2D
+  wakes every body that touched it, so a cat on top falls down. A test guards this behavior
+  ([JBox2dPhysics.kt:76](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt#L76)).
+- **Touching pairs.** `touchingPairs` walks the world's contact list and returns the cat ids of
+  every pair that touches
+  ([JBox2dPhysics.kt:103](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt#L103)).
+
+## 7. Drawing
+
+### The layout
+
+`StageLayout`
+([StageLayout.kt:60](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt#L60))
+maps world units to pixels. `compute` tries two arrangements and keeps the one with the bigger
+stage:
+
+- **Sides:** the score on the left; the next cat and the pause button on the right. Landscape uses
+  this arrangement.
+- **Top:** the whole HUD above the stage. Portrait uses this arrangement.
+
+The stage always keeps its shape. `WorldFrame.of`
+([StageLayout.kt:38](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt#L38))
+sets the visible part of the world: the box with its walls and flaps, plus the dropper above it. In
+the world, y points up. On the screen, y points down, so `toScreenY` flips it
+([StageLayout.kt:78](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt#L78)).
+
+### The layers
+
+The screen has four layers, from back to front:
+
+| Layer | Code | Redraws |
+|---|---|---|
+| The room and the box | `drawRoomAndBox` ([RoomRenderer.kt:26](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/RoomRenderer.kt#L26)) | Only when the layout changes |
+| The stage: dropper, cats, yarn line, particles | `drawStage` ([StageRenderer.kt:21](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt#L21)), `drawYarnLine` ([RoomRenderer.kt:161](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/RoomRenderer.kt#L161)) | Every frame |
+| The HUD: score, best score, next cat, pause button | `Hud` ([GameScreen.kt:213](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt#L213)) | When a value changes |
+| The overlay: the pause card or the game-over card | `PauseOverlay`, `GameOverOverlay` ([Overlays.kt:63](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt#L63), [Overlays.kt:95](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt#L95)) | When the screen changes |
+
+### The cats
+
+Every cat is drawn in code. The project has no image files for the cats.
+
+- `CatLook`
+  ([CatLook.kt:30](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatLook.kt#L30))
+  describes one level: the fur, the outline, the ears, the pattern, the eyes, the nose, and the
+  whiskers.
+- `CatTier.look`
+  ([CatLook.kt:60](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatLook.kt#L60))
+  gives every level its look.
+- `drawCatBody`
+  ([CatPainter.kt:84](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatPainter.kt#L84))
+  draws the parts that never change: the mane, the ears, the fur and its pattern, the light, the
+  outline, the cheeks, the whiskers, and the nose.
+- `drawCatFace`
+  ([CatPainter.kt:351](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatPainter.kt#L351))
+  draws the eyes, the brows, and the mouth for one of six faces.
+- `CatSprites`
+  ([CatSprites.kt:22](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt#L22))
+  draws each body once per size into a bitmap and keeps that bitmap. During play, the tablet draws
+  only one bitmap and one small face per cat. This keeps every frame cheap. In a test with 40 drops,
+  the release build had 0 janky frames.
+
+### The faces
+
+`catFace`
+([CatMood.kt:26](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/CatMood.kt#L26))
+picks the face of a cat. The first row that matches wins:
+
+| Order | Condition | Face |
+|---|---|---|
+| 1 | The game is over | Sleepy |
+| 2 | The cat came from a merge less than 0.9 seconds ago | Happy |
+| 3 | The warning is running | Worried |
+| 4 | The cat falls faster than 5 units per second | Surprised |
+| 5 | The cat has rested for more than 10 seconds | Sleepy |
+| 6 | It is the cat's moment to blink (every 3 to 5.5 seconds, for 0.14 seconds) | Blink |
+| 7 | None of the above | Idle |
+
+### The motion
+
+- **Pop:** a cat from a merge grows from 55 % to full size in 0.6 seconds, with a small overshoot
+  (`popScale`,
+  [CatMood.kt:53](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/CatMood.kt#L53)).
+- **Squash:** a landed cat goes flat and wide, then wobbles back within 0.35 seconds. A harder
+  landing gives a stronger squash (`squashX`, `squashY`,
+  [CatMood.kt:62](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/CatMood.kt#L62)).
+- **Dropper:** the waiting cat bobs gently and blinks
+  ([StageRenderer.kt:83](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt#L83)).
+- **Smoothness:** each cat is drawn between its last two physics positions (`drawX`, `drawY`,
+  `drawAngle`,
+  [Cat.kt:55](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/Cat.kt#L55)).
+
+### The effects
+
+`Effects`
+([Effects.kt:19](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Effects.kt#L19))
+keeps short-lived particles in world units: hearts, paws, sparkles, confetti, dust, rings, score
+numbers, and "z" letters. The effects run on real time, so they finish even after the game is over.
+No more than 400 particles exist at once. Above each sleeping cat, a "z" rises every 1.6 seconds. A
+new best score sets off 70 pieces of falling confetti (`celebrate`,
+[Effects.kt:133](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Effects.kt#L133)).
+`drawEffects`
+([EffectsRenderer.kt:20](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsRenderer.kt#L20))
+draws every particle and the white flash.
+
+## 8. Sound
+
+The game has two kinds of sound:
+
+- **Synthesized sounds.** `SoundSynth`
+  ([SoundSynth.kt:34](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundSynth.kt#L34))
+  computes 6 sounds with plain math: rising and falling sine tones, filtered noise, and bell tones.
+  No recordings are involved.
+- **Recorded meows.** Two meows live in [`app/src/main/res/raw/`](../app/src/main/res/raw/). Both
+  recordings are public domain (CC0) and come from Wikimedia Commons.
+  [`CREDITS.md`](../CREDITS.md) lists the sources.
+
+| Sound | Shape | Plays when |
+|---|---|---|
+| Drop | A "plip" that falls from 900 to 450 Hz in 0.08 s | A cat is dropped |
+| Land | A low thump from 150 to 70 Hz with a puff of noise | A dropped cat first lands |
+| Pop | A bubble pop that rises from 380 to 1100 Hz | Any merge |
+| Chime | The notes C5, E5, G5, C6 | A lion appears, two lions vanish, or a new best score |
+| UhOh | The notes E5, C5 | A warning starts |
+| Lullaby | The notes G4, E4, C4 | The game is over |
+
+**The first start.** `SoundPlayer.synthFile`
+([SoundPlayer.kt:87](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt#L87))
+renders each synthesized sound into a WAV file in the folder `cache/sounds/v1/`. Later starts reuse
+these files. If the cache is cleared, then the game renders them again. The sound files take about
+330 kB of the 737 kB cache on the tablet. The rest probably comes from Android's graphics caches.
+
+**Playback.** `SoundPlayer`
+([SoundPlayer.kt:17](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt#L17))
+loads all 8 sounds into an Android `SoundPool` with 8 streams. `onEvent`
+([SoundPlayer.kt:37](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt#L37))
+picks the sound, the volume, and the playback speed for each event.
+
+- A kitten meows high and fast, and a lion meows low and slow. `meowRate`
+  ([GameSounds.kt:35](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/GameSounds.kt#L35))
+  spreads the speeds from 1.55 down to 0.62.
+- The thump also gets deeper with the level (`thumpRate`,
+  [GameSounds.kt:41](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/GameSounds.kt#L41)).
+- The player hears at most one meow per 150 ms. So a quick chain of merges pops every time but
+  meows only now and then
+  ([SoundPlayer.kt:67](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt#L67)).
+
+**Volume.** The tablet's volume buttons change the media volume, and the game plays on the media
+volume
+([MainActivity.kt:19](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt#L19)).
+The sound button on the pause card mutes all sounds, and the game remembers this setting.
+
+**Tests and previews** use `NoSounds`
+([GameSounds.kt:21](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/GameSounds.kt#L21)),
+which plays nothing.
+
+## 9. Screens, pausing, and saving
+
+`GameViewModel`
+([GameViewModel.kt:22](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt#L22))
+runs three screens:
+
+```
+            play()                    GameOver event
+  Paused ──────────────▶ Playing ───────────────────▶ GameOver
+    ▲                      │                             │
+    │  pause button,       │                             │ play-again button
+    └── back button, ──────┘                             ▼
+        leaving the app                       Playing (an empty box)
+```
+
+- **Start.** The app always starts on the pause card. If a saved game exists, then its pile is
+  already visible behind the card.
+- **Pause.** The pause button, the back button during play, and leaving the app all pause the game.
+  Every pause saves the game.
+- **Leaving the app.** `GameScreen` listens for Android's `ON_PAUSE` event and then calls
+  `onAppHidden`
+  ([GameScreen.kt:68](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt#L68),
+  [GameViewModel.kt:103](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt#L103)).
+- **Restart.** The restart button appears on the pause card only if the box holds some progress. It
+  needs two taps within 3 seconds, so a stray tap never deletes a pile
+  ([Overlays.kt:162](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt#L162)).
+  After a restart, an empty game starts at once.
+- **Play again.** The play-again button on the game-over card appears after 1.2 seconds
+  ([Overlays.kt:245](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt#L245)).
+  So fast tapping at the end of a game does not start a new game by accident.
+- **Screen timeout.** The screen stays on only during play
+  ([GameScreen.kt:72](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt#L72)).
+- **Rotation.** The manifest's `configChanges` setting keeps the activity alive during a rotation
+  ([AndroidManifest.xml:32](../app/src/main/AndroidManifest.xml#L32)). The view model would keep
+  the engine anyway. The layout switches between Sides and Top.
+
+### Saving
+
+`PreferencesGameStore`
+([GameStore.kt:27](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L27))
+keeps three values in a SharedPreferences file named `cat_merge`:
+
+| Key | Type | Content |
+|---|---|---|
+| `best_score` | Int | The best score |
+| `sound_on` | Boolean | The sound setting |
+| `saved_game` | String | The running game as JSON |
+
+- `SavedGame`
+  ([SavedGame.kt:7](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/SavedGame.kt#L7))
+  holds the score, the time, the held cat, the next cat, the aim, the biggest cat, and every cat in
+  the box with its position, angle, speed, origin, and age.
+- kotlinx.serialization converts `SavedGame` to JSON and back
+  ([GameStore.kt:54](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L54)).
+- If a save is damaged, then `decodeSavedGame` returns null, and a fresh game starts
+  ([GameStore.kt:59](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L59)).
+  A bad save never crashes the app.
+- A game over and a restart both delete the save. The best score stays.
+- SharedPreferences reads synchronously. So a saved pile appears in the very first frame, with no
+  empty frame before it.
+- Updating the app keeps the data. Uninstalling and `pm clear` delete it.
+- Android backup includes the data
+  ([data_extraction_rules.xml](../app/src/main/res/xml/data_extraction_rules.xml)).
+
+A real save after three drops looks like this. The store keeps it on one line; here it is
+formatted, with rounded numbers:
+
+```json
+{
+  "score": 0,
+  "time": 3.5,
+  "heldTier": "WHITE_KITTEN",
+  "nextTier": "GRAY_TABBY",
+  "aimX": 7.0,
+  "biggestTier": null,
+  "cats": [
+    { "tier": "BLACK_KITTEN", "x": 3.035, "y": 0.428, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 3.5 },
+    { "tier": "GRAY_TABBY", "x": 4.998, "y": 0.649, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 3.0 },
+    { "tier": "WHITE_KITTEN", "x": 7.038, "y": 0.529, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 2.5 }
+  ]
+}
+```
+
+## 10. The app shell and the build
+
+### The app shell
+
+- `MainActivity`
+  ([MainActivity.kt:14](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt#L14))
+  hides the system bars (immersive mode), connects the volume buttons to the media volume, and
+  shows `GameScreen` inside `CatMergeTheme`.
+- `AndroidManifest.xml` has no orientation lock and declares no permissions. It removes a permission
+  that the androidx.core library would otherwise add
+  ([AndroidManifest.xml:9](../app/src/main/AndroidManifest.xml#L9)).
+- The launcher icon is a vector drawing: a ginger tabby face on pink polka dots
+  ([ic_launcher_foreground.xml](../app/src/main/res/drawable/ic_launcher_foreground.xml)).
+
+### The tools
+
+| Tool | Version | Job |
+|---|---|---|
+| JDK (Temurin) | 21 | Runs Gradle; the app compiles to Java 17 bytecode |
+| Gradle (wrapper) | 9.6.0 | The build tool; `./gradlew` downloads it and checks its SHA-256 sum ([gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties)) |
+| Android Gradle Plugin | 9.5.3 | Builds the APK, with Kotlin support built in |
+| Kotlin | 2.5.0 | The language; it comes with the Compose compiler plugin |
+| Android CLI (`android`) | 1.1 | Installs SDK packages, renders previews, analyzes APKs |
+| Android SDK | platform 37.2, build-tools 36.0.0, platform-tools | Compiles the app; its `adb` tool talks to the tablet |
+| ffmpeg | 9.1 | Only needed to process the meow recordings again; the build does not need it |
+
+The versions live in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `minSdk` | 26 | The oldest Android that can install the app (Android 8.0) |
+| `targetSdk` | 36 | The app behaves like an Android 16 app, which matches the tablet |
+| `compileSdk` | 37.2 | The API the compiler sees; Compose 1.13 needs at least 37.1 |
+
+### The two builds
+
+| | Debug (test build) | Release (the real game) |
+|---|---|---|
+| Application ID | `io.github.danilyanich.catmerge.debug` | `io.github.danilyanich.catmerge` |
+| Name on the tablet | Cat Merge (dev) | Cat Merge |
+| Code shrinking | None | R8 in full mode, plus resource shrinking |
+| Signature | The automatic debug key | The private release key |
+| Gradle task | `installDebug` | `assembleRelease` |
+
+The two builds are separate apps on the tablet. Each one has its own best score and its own save.
+
+### Signing
+
+[app/build.gradle.kts:14](../app/build.gradle.kts#L14) reads `keystore.properties`. If that file
+exists, then [app/build.gradle.kts:38](../app/build.gradle.kts#L38) creates the release signing
+config, and [app/build.gradle.kts:58](../app/build.gradle.kts#L58) uses it. If the file is missing,
+then the build produces `app-release-unsigned.apk`, which Android refuses to install.
+
+Android accepts an update only if it is signed with the same key as the installed app. Back up
+`keystore/cat-merge-release.jks` and `keystore.properties`. Git ignores both files
+([.gitignore:20](../.gitignore#L20)).
+
+## 11. Tests
+
+All 57 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
+the Mac in seconds.
+
+| Suite | Tests | What it checks |
+|---|---|---|
+| [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
+| [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 16 | Drops, landings, the tower fix, the aim limits, merges, chains, lions, the warning, the grace time, the fixed steps, the guide line, the restart, the same result for the same seed |
+| [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
+| [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
+| [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
+| [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 4 | A restored game equals the original and keeps playing; the save survives JSON; bad data is rejected |
+| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 6 | The play button, saving and restoring, the best score, the restart, the sound setting, drops only during play |
+| [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
+| [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 8 | The faces, the pop, and the squash |
+| [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 4 | The merge burst, the lion confetti, the landing dust, the "z" letters |
+| [`SoundSynthTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundSynthTest.kt) | 5 | Length, loudness, no clipping, silent ends, the same output every time, the WAV header, the meow speeds |
+
+Every test uses a fixed seed.
+[`TestHelpers.kt`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/TestHelpers.kt) adds
+`advance` and `advanceUntil`, which run physics steps without a screen.
+
+The project has no instrumented tests on the device. The previews and manual checks on the tablet
+cover the screen.
+
+## 12. Everyday tasks
+
+Run every command in the repository folder.
+
+**Check everything before a release:**
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleRelease
+```
+
+The reports go to `app/build/reports/`.
+
+**Run one test suite:**
+
+```sh
+./gradlew testDebugUnitTest --tests "io.github.danilyanich.catmerge.game.GameEngineTest"
+```
+
+**Install and start the test build:**
+
+```sh
+adb devices
+./gradlew installDebug
+adb shell am start -W -n io.github.danilyanich.catmerge.debug/io.github.danilyanich.catmerge.MainActivity
+```
+
+**Install and start the real game:**
+
+```sh
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb shell am start -W -n io.github.danilyanich.catmerge/io.github.danilyanich.catmerge.MainActivity
+```
+
+`adb install -r` replaces the app but keeps the best score and the save. Run these steps one after
+another, never in parallel. You can also raise `versionCode`
+([app/build.gradle.kts:34](../app/build.gradle.kts#L34)) for each release, so the tablet can tell
+the versions apart. [`README.md`](../README.md) also mentions `android run :app`. This manual uses
+Gradle and adb, because the device tests used them.
+
+**Render the previews to PNG files:**
+
+```sh
+android preview list :app
+android preview render --fqn=io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatGalleryPreview --output=build/previews :app
+```
+
+| Preview | Shows |
+|---|---|
+| `io.github.danilyanich.catmerge.ui.game.GameScreenKt.GameScreenPreview` | The game in landscape and in portrait |
+| `io.github.danilyanich.catmerge.ui.game.GameScreenKt.PausedPreview` | The pause card |
+| `io.github.danilyanich.catmerge.ui.game.GameScreenKt.GameOverPreview` | The game-over card with a new best score |
+| `io.github.danilyanich.catmerge.ui.game.GameScreenKt.GameScreenWarningPreview` | The warning and a merge burst |
+| `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatGalleryPreview` | Every cat with every face |
+| `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatLineupPreview` | Every cat at its true relative size |
+| `io.github.danilyanich.catmerge.ui.art.LauncherIconPreviewKt.LauncherIconPreview` | The launcher icon under round and square masks |
+
+**Look at the tablet:**
+
+```sh
+adb exec-out screencap -p > ~/Desktop/cat-merge.png
+adb logcat -d -b crash -t 50
+adb shell dumpsys gfxinfo io.github.danilyanich.catmerge
+```
+
+The first command saves a screenshot. The second shows recent crashes. The third shows frame times
+and janky frames.
+
+**Check the release signature and the APK:**
+
+```sh
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+android analyze app/build/outputs/apk/release/app-release.apk
+```
+
+**Remove the test build from the tablet:**
+
+```sh
+adb uninstall io.github.danilyanich.catmerge.debug
+```
+
+**Erase the data of the real game.** This command deletes the best score and the save:
+
+```sh
+adb shell pm clear io.github.danilyanich.catmerge
+```
+
+**Commit a change.** The project uses scoped commits in the form `type(scope): subject`, for example
+`fix(game): ...` or `feat(art): ...`.
+
+## 13. Tuning guide
+
+| Wish | Value | Place |
+|---|---|---|
+| A gentler game over | `warningSeconds` (now 2), up to 3 | [GameConfig.kt:24](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L24) |
+| More room above the pile | `dangerLineY` (now 11), up to about 11.5; the rim is at 12.5 | [GameConfig.kt:14](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L14) |
+| Easier merges | More weight for small cats in `spawnWeights` (now 30, 25, 20, 15, 10) | [GameConfig.kt:26](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L26) |
+| A faster pace | Lower `dropCooldownSeconds` (now 0.5) | [GameConfig.kt:20](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L20) |
+| Floatier falls | Lower `gravity` (now 40) | [GameConfig.kt:18](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L18) |
+| Bouncier cats | Higher `restitution` (now 0.15) | [GameConfig.kt:34](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L34) |
+| More slippery cats | Lower `friction` (now 0.4) | [GameConfig.kt:33](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L33) |
+| Different cat sizes | The radii | [CatTier.kt:13](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/CatTier.kt#L13) |
+| Different points | The formula, and the lion bonus | [CatTier.kt:30](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/CatTier.kt#L30), [GameConfig.kt:43](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt#L43) |
+| Different colors or patterns | The looks | [CatLook.kt:60](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatLook.kt#L60) |
+| Different face timings | `HAPPY_SECONDS`, `SLEEP_AFTER_SECONDS` | [CatMood.kt:12](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/CatMood.kt#L12) |
+| Different volumes or pitches | The calls in `onEvent` | [SoundPlayer.kt:37](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt#L37) |
+| Different synthesized sounds | `SoundSynth.render`, then raise `SYNTH_VERSION` | [SoundSynth.kt:38](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundSynth.kt#L38), [SoundPlayer.kt:85](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt#L85) |
+
+Rules for safe tuning:
+
+- `GameConfig` checks its values at start. If a check fails, then the app stops at start with a
+  clear message.
+- If you change a synthesized sound, then also raise `SYNTH_VERSION`. Otherwise the tablet keeps
+  playing the old WAV files from its cache.
+- If you change the radii, then keep each level bigger than the level below it, and keep two lions
+  narrower than the box. `CatTierTest` checks both rules.
+- Some tests expect the default values, so run the tests after every change.
+- Play a few rounds on the tablet after each change. The numbers alone do not show how the game
+  feels.
+
+## 14. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `adb devices` lists no device, or shows "unauthorized" | A cable problem, or USB debugging is not allowed yet | Reconnect, then accept the prompt on the tablet |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed app is signed with a different key | Use the backed-up key. Otherwise uninstall first, which deletes the data |
+| Only `app-release-unsigned.apk` appears | `keystore.properties` is missing | Copy both key files back into the repository |
+| `INSTALL_FAILED_VERSION_DOWNGRADE` | The new APK has a lower `versionCode` | Raise `versionCode` |
+| AAPT error "resource mipmap/ic_launcher not found" | Stale build state, for example after a rename | Run `./gradlew clean`, then build again |
+| No sound | The media volume is low, or the sound button is off | Use the volume buttons during play, and check the button on the pause card |
+| The pause card shows after returning to the game | This is on purpose | Tap the play button |
+| Two cat icons on the tablet | The test build is installed | Uninstall the test build |
+
+## 15. A known gap: the save version
+
+`SavedGame` has a `version` field
+([SavedGame.kt:8](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/SavedGame.kt#L8)).
+The plan behind it: if the save format changes, you raise `CURRENT_VERSION`, and `decodeSavedGame`
+rejects the older saves
+([GameStore.kt:59](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L59)).
+
+This mechanism has a gap. By default, kotlinx.serialization does not write a field whose value
+equals its default. Only the `encodeDefaults` setting changes that. The field `version` defaults to
+`CURRENT_VERSION`, so no save on the tablet contains a version at all. The real save in
+[section 9](#saving) shows this: it has no `version` field. Suppose `CURRENT_VERSION` becomes 2
+later. Then an old save would read as version 2 and pass the check. The test
+`aDamagedOrOutdatedSaveStartsAFreshGame`
+([SavedGameTest.kt:66](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt#L66))
+misses this case, because it writes a version that is not the default, and the encoder keeps such a
+value.
+
+Nothing is broken today, because the format has only one version. The gap matters only at the first
+format change. A small fix closes it: `Json { encodeDefaults = true; ignoreUnknownKeys = true }` at
+[GameStore.kt:54](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt#L54),
+plus a test that checks that a new save contains `"version":1`.
+
+## 16. Glossary
+
+| Term | Meaning |
+|---|---|
+| World unit | The game's length unit; the box is 10 units wide |
+| Level, tier | One of the 11 cat sizes; the code calls it `CatTier` |
+| Step | One physics update of 1/180 second |
+| Accumulator | Real time that is waiting to be used by the next step |
+| Interpolation | Drawing a cat between its last two step positions |
+| Event | A record of something that happened, for example `Merged` |
+| Sprite | A cached bitmap of a cat's body |
+| HUD | The score, the best score, the next cat, and the pause button |
+| Scrim | The dark layer behind a card; it blocks every touch |
+| Seed | The starting value for the random numbers |
+| R8 | The tool that shrinks and optimizes the release code |
+| Keystore | The file that holds the private release key |
+| Application ID | The unique name of an app on Android |
+| `adb` | The command-line tool that talks to the tablet |
+| SoundPool | The Android API for short sound effects |
