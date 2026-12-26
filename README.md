@@ -14,7 +14,8 @@ The [manual](docs/MANUAL.md) explains how the game, the code, and the tools work
 | JDK 21 (Temurin) | `brew install --cask temurin@21` |
 | Android CLI | `brew tap android/tap`, then `brew install android-cli` |
 | Android SDK packages | `android sdk install platform-tools platforms/android-37.2 build-tools/36.0.0` |
-| ffmpeg (prepares the sound files) | `brew install ffmpeg` |
+
+Only the preparation of new meow recordings requires ffmpeg. See [Credits](CREDITS.md).
 
 Environment, for example in `~/.zshrc` (`android info sdk` prints the SDK folder):
 
@@ -42,7 +43,7 @@ The Gradle wrapper downloads Gradle itself, so a separate Gradle install is not 
 1. On the tablet, open Settings, then About tablet, and tap "Build number" seven times. This unlocks the developer options.
 2. In the developer options, turn on USB debugging.
 3. Connect the tablet with a USB cable and allow USB debugging for this Mac.
-4. Run `android run :app`. It installs and starts the test build.
+4. Run `./gradlew installDebug`. Then follow the [launch instructions](docs/MANUAL.md#12-everyday-tasks).
 
 | Build | Application ID | Name on the tablet |
 |---|---|---|
