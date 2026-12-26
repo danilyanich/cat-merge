@@ -14,8 +14,7 @@ import io.github.danilyanich.catmerge.game.GameEvent
 import io.github.danilyanich.catmerge.game.GameState
 
 /**
- * Owns the engine, so a configuration change never resets the pile. It runs the screens (paused,
- * playing, game over), remembers the best score and the sound setting, and saves the running game.
+ * Owns the engine, navigation, collection, and saved game across configuration changes.
  * Game events go to the effects and to [sounds]; the stage redraws on every [frame].
  */
 class GameViewModel(
@@ -25,7 +24,7 @@ class GameViewModel(
 ) : ViewModel() {
 
   enum class Screen {
-    /** The start and pause screen: the game waits for the play button. */
+    Menu,
     Paused,
     Playing,
     GameOver,
@@ -39,7 +38,7 @@ class GameViewModel(
   var frame by mutableLongStateOf(0L)
     private set
 
-  var screen by mutableStateOf(Screen.Paused)
+  var screen by mutableStateOf(Screen.Menu)
     private set
 
   var score by mutableIntStateOf(engine.score)
@@ -104,8 +103,15 @@ class GameViewModel(
   }
 
   fun play() {
-    if (screen != Screen.Paused) return
+    if (screen != Screen.Paused && screen != Screen.Menu) return
+    if (engine.isGameOver) return restart()
     screen = Screen.Playing
+    lastFrameNanos = 0L
+  }
+
+  fun home() {
+    pause()
+    screen = Screen.Menu
     lastFrameNanos = 0L
   }
 

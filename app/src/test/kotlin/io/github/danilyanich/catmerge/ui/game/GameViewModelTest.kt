@@ -49,7 +49,7 @@ class GameViewModelTest {
   @Test
   fun theGameWaitsForThePlayButton() {
     val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 1), RecordingSounds(), InMemoryGameStore())
-    assertEquals(Screen.Paused, viewModel.screen)
+    assertEquals(Screen.Menu, viewModel.screen)
 
     viewModel.runFrames(1f)
     assertEquals(0.0, viewModel.state.time, 0.0)
@@ -72,7 +72,10 @@ class GameViewModelTest {
     val saved = store.savedGame
     assertNotNull(saved)
     val second = GameViewModel(GameEngine(GameConfig(), seed = 3), RecordingSounds(), store)
-    assertEquals(Screen.Paused, second.screen)
+    assertEquals(Screen.Menu, second.screen)
+    assertEquals(first.collection, second.collection)
+    second.play()
+    assertEquals(Screen.Playing, second.screen)
     assertEquals(saved!!.cats.map { it.tier }, second.state.cats.map { it.tier })
     assertTrue(second.hasProgress)
   }
@@ -97,6 +100,11 @@ class GameViewModelTest {
     assertNull(store.savedGame)
     assertEquals(1, sounds.newBest)
     assertTrue(sounds.events.any { it is GameEvent.GameOver })
+    viewModel.home()
+    viewModel.play()
+    assertEquals(Screen.Playing, viewModel.screen)
+    assertTrue(viewModel.state.cats.isEmpty())
+    assertEquals(1, viewModel.collection.counts[CatTier.BLACK_KITTEN])
   }
 
   @Test

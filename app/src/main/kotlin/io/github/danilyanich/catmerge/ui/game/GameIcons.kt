@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 
 /** The icons of the game. The screens use no text, so every button needs a clear picture. */
 internal enum class GameIcon {
+  Home,
   Play,
   Pause,
   Restart,
@@ -44,6 +45,23 @@ internal fun GameIconView(icon: GameIcon, tint: Color, modifier: Modifier = Modi
 private fun DrawScope.drawIcon(icon: GameIcon, tint: Color) {
   val line = Stroke(width = 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
   when (icon) {
+    GameIcon.Home -> drawPath(
+      Path().apply {
+        moveTo(0.08f, 0.46f)
+        lineTo(0.5f, 0.1f)
+        lineTo(0.92f, 0.46f)
+        lineTo(0.8f, 0.46f)
+        lineTo(0.8f, 0.88f)
+        lineTo(0.6f, 0.88f)
+        lineTo(0.6f, 0.6f)
+        lineTo(0.4f, 0.6f)
+        lineTo(0.4f, 0.88f)
+        lineTo(0.2f, 0.88f)
+        lineTo(0.2f, 0.46f)
+        close()
+      },
+      tint,
+    )
     GameIcon.Play -> {
       val triangle = Path().apply {
         moveTo(0.34f, 0.22f)

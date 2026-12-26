@@ -40,19 +40,19 @@ import io.github.danilyanich.catmerge.game.GameState
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
+import io.github.danilyanich.catmerge.ui.menu.MenuScreen
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
 import kotlin.math.roundToInt
 
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
-  LaunchedEffect(viewModel) {
-    while (true) withFrameNanos(viewModel::onFrame)
-  }
   // Leaving the app pauses and saves the game.
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onAppHidden() }
   // During play, the back button pauses instead of leaving the app.
-  BackHandler(enabled = viewModel.screen == Screen.Playing) { viewModel.pause() }
+  BackHandler(enabled = viewModel.screen != Screen.Menu) {
+    if (viewModel.screen == Screen.Playing) viewModel.pause() else viewModel.home()
+  }
   // The screen stays on only during play, so a forgotten tablet still goes to sleep.
   val view = LocalView.current
   DisposableEffect(viewModel.screen) {
@@ -60,6 +60,19 @@ fun GameScreen(viewModel: GameViewModel) {
     onDispose { view.keepScreenOn = false }
   }
 
+  if (viewModel.screen == Screen.Menu) {
+    MenuScreen(
+      tier = viewModel.collection.counts.keys.maxOrNull() ?: CatTier.GINGER_TABBY,
+      best = maxOf(viewModel.bestScore, viewModel.score),
+      soundOn = viewModel.soundOn,
+      onPlay = viewModel::play,
+      onToggleSound = viewModel::toggleSound,
+    )
+    return
+  }
+  LaunchedEffect(viewModel) {
+    while (true) withFrameNanos(viewModel::onFrame)
+  }
   GameScreenContent(
     engine = viewModel.state,
     animations = viewModel.animations,
@@ -80,6 +93,7 @@ fun GameScreen(viewModel: GameViewModel) {
         onAim = viewModel::aim,
         onDrop = viewModel::drop,
         onPlay = viewModel::play,
+        onHome = viewModel::home,
         onPause = viewModel::pause,
         onRestart = viewModel::restart,
         onToggleSound = viewModel::toggleSound,
@@ -103,6 +117,7 @@ internal class GameActions(
   val onAim: (worldX: Float) -> Unit = {},
   val onDrop: () -> Unit = {},
   val onPlay: () -> Unit = {},
+  val onHome: () -> Unit = {},
   val onPause: () -> Unit = {},
   val onRestart: () -> Unit = {},
   val onToggleSound: () -> Unit = {},
@@ -178,6 +193,7 @@ internal fun GameScreenContent(
           soundOn = state.soundOn,
           canRestart = state.hasProgress,
           onPlay = actions.onPlay,
+          onHome = actions.onHome,
           onRestart = actions.onRestart,
           onToggleSound = actions.onToggleSound,
         )
@@ -188,8 +204,9 @@ internal fun GameScreenContent(
           isNewBest = state.isNewBest,
           biggestTier = state.biggestTier,
           onPlayAgain = actions.onRestart,
+          onHome = actions.onHome,
         )
-      Screen.Playing -> Unit
+      Screen.Playing, Screen.Menu -> Unit
     }
   }
 }

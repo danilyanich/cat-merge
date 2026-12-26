@@ -59,7 +59,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The start and pause screen: a big play button, the best score, and two small buttons. A restart
+ * The pause screen has a play button, the best score, and smaller controls. A restart
  * needs a second tap, so a stray tap never throws a pile away.
  */
 @Composable
@@ -68,6 +68,7 @@ internal fun PauseOverlay(
   soundOn: Boolean,
   canRestart: Boolean,
   onPlay: () -> Unit,
+  onHome: () -> Unit,
   onRestart: () -> Unit,
   onToggleSound: () -> Unit,
 ) {
@@ -76,6 +77,7 @@ internal fun PauseOverlay(
       BestScore(bestScore, size = 44.dp)
       RoundIconButton(GameIcon.Play, onPlay, size = 168.dp, background = Yarn, tint = Color.White)
       Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundIconButton(GameIcon.Home, onHome, 88.dp, Cardboard, Color.White)
         if (canRestart) ConfirmRestartButton(onRestart)
         RoundIconButton(
           icon = if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
@@ -95,7 +97,14 @@ internal fun PauseOverlay(
  * of a game does not start the next one by accident.
  */
 @Composable
-internal fun GameOverOverlay(score: Int, bestScore: Int, isNewBest: Boolean, biggestTier: CatTier?, onPlayAgain: () -> Unit) {
+internal fun GameOverOverlay(
+  score: Int,
+  bestScore: Int,
+  isNewBest: Boolean,
+  biggestTier: CatTier?,
+  onPlayAgain: () -> Unit,
+  onHome: () -> Unit,
+) {
   var ready by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) {
     delay(PLAY_AGAIN_DELAY_MILLIS)
@@ -113,9 +122,12 @@ internal fun GameOverOverlay(score: Int, bestScore: Int, isNewBest: Boolean, big
         if (isNewBest) SunBurst(Modifier.size(150.dp))
         BestScore(bestScore, size = 52.dp)
       }
-      Box(Modifier.size(168.dp), contentAlignment = Alignment.Center) {
+      Box(Modifier.size(292.dp, 168.dp), contentAlignment = Alignment.Center) {
         AnimatedVisibility(visible = ready, enter = fadeIn() + scaleIn(initialScale = 0.6f)) {
-          RoundIconButton(GameIcon.Restart, onPlayAgain, size = 168.dp, background = Yarn, tint = Color.White)
+          Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundIconButton(GameIcon.Home, onHome, 88.dp, Cardboard, Color.White)
+            RoundIconButton(GameIcon.Restart, onPlayAgain, 168.dp, Yarn, Color.White)
+          }
         }
       }
     }

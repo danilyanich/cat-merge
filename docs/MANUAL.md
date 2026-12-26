@@ -152,12 +152,12 @@ A good reading order:
    Code: [SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt)
 
 5. The view model restores the saved game, if one exists, and applies the sound setting. The screen
-   starts as `Paused`.
+   starts as `Menu`.
 
    Code: [GameViewModel.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt)
 
-6. The frame loop starts. The pause card appears over the box, and a restored pile is visible behind
-   the card.
+6. The menu shows the largest unlocked cat, or a ginger tabby for a new player. Play starts the
+   game loop and resumes the saved pile if one exists.
 
 ## 4. Walkthrough B: one tap, from the finger to the meow
 
@@ -504,10 +504,10 @@ The sound button on the pause card mutes all sounds, and the game remembers this
 
 `GameViewModel`
 ([GameViewModel.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt))
-runs three screens:
+controls navigation:
 
 ```
-            play()                    GameOver event
+  Menu → Play resumes the saved game or starts a new round.
   Paused ──────────────▶ Playing ───────────────────▶ GameOver
     ▲                      │                             │
     │  pause button,       │                             │ play-again button
@@ -515,8 +515,7 @@ runs three screens:
         leaving the app                       Playing (an empty box)
 ```
 
-- **Start.** The app always starts on the pause card. If a saved game exists, then its pile is
-  already visible behind the card.
+- **Start.** The app opens on the main menu. Home or Back on the pause or game-over card returns to the menu.
 - **Pause.** The pause button, the back button during play, and leaving the app all pause the game.
   The transition from play to pause saves the game once. `GameEngine.hasProgress` determines whether to keep a save.
 - **Leaving the app.** `GameScreen` listens for Android's `ON_PAUSE` event and then calls
@@ -651,11 +650,12 @@ Android accepts an update only if it is signed with the same key as the installe
 
 ## 11. Tests
 
-All 65 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
+All 68 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
 the Mac in seconds.
 
 | Suite | Tests | What it checks |
 |---|---|---|
+| `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
 | [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 4 | Event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
 | [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 16 | Drops, landings, the tower fix, the aim limits, merges, chains, lions, the warning, the grace time, the fixed steps, the guide line, the restart, the same result for the same seed |
