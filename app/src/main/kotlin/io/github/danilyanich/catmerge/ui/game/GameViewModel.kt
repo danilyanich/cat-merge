@@ -153,6 +153,9 @@ class GameViewModel(
     sounds.muted = !soundOn
   }
 
+  fun pet(tier: CatTier) = sounds.onPet(tier)
+  fun poke(tier: CatTier) = sounds.onPoke(tier)
+
   fun aim(worldX: Float) {
     if (screen == Screen.Playing) engine.aim(worldX)
   }

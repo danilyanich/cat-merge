@@ -30,6 +30,8 @@ class GameViewModelTest {
     }
 
     override fun release() = Unit
+    override fun onPet(tier: CatTier) = Unit
+    override fun onPoke(tier: CatTier) = Unit
   }
 
   private var clock = 1_000_000_000L

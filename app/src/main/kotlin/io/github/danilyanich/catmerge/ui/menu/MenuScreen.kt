@@ -4,18 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.danilyanich.catmerge.game.CatTier
-import io.github.danilyanich.catmerge.ui.art.CatSprites
-import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.gallery.CatPortrait
 import io.github.danilyanich.catmerge.ui.game.BestScore
 import io.github.danilyanich.catmerge.ui.game.GameIcon
 import io.github.danilyanich.catmerge.ui.game.RoundIconButton
@@ -44,6 +41,8 @@ internal fun MenuScreen(
   onPlay: () -> Unit,
   onToggleSound: () -> Unit,
   onGallery: () -> Unit,
+  onPet: (CatTier) -> Unit,
+  onPoke: (CatTier) -> Unit,
 ) {
   BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Wallpaper()
@@ -57,7 +56,7 @@ internal fun MenuScreen(
           drawOval(Color(0xFFFF99AD), Offset(d * 0.05f, d * 0.69f), Size(d * 0.9f, d * 0.22f))
           drawOval(Yarn, Offset(d * 0.19f, d * 0.75f), Size(d * 0.62f, d * 0.1f))
         }
-        CatPortrait(tier, Modifier.fillMaxSize())
+        CatPortrait(tier, Modifier.fillMaxSize(), false, onPet, onPoke)
       }
     }
     val controls: @Composable () -> Unit = {
@@ -90,25 +89,7 @@ internal fun MenuScreen(
   }
 }
 
-@Composable
-internal fun CatPortrait(tier: CatTier, modifier: Modifier, locked: Boolean = false) {
-  val sprites = remember { CatSprites() }
-  Canvas(modifier) {
-    val radius = size.minDimension * 0.32f
-    if (locked) {
-      val body = sprites.body(tier, radius)
-      drawImage(
-        body,
-        topLeft = center - Offset(body.width / 2f, body.height / 2f),
-        colorFilter = ColorFilter.tint(Color(0xFF766259)),
-      )
-    } else {
-      drawCat(sprites, tier, center, radius)
-    }
-  }
-}
-
 @Preview(widthDp = 1280, heightDp = 800)
 @Preview(widthDp = 800, heightDp = 1280)
 @Composable
-internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, {}, {}, {})
+internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, {}, {}, {}, {}, {})

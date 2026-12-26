@@ -14,6 +14,9 @@ interface GameSounds {
   /** The game just ended with a new best score. */
   fun onNewBest()
 
+  fun onPet(tier: CatTier)
+  fun onPoke(tier: CatTier)
+
   fun release()
 }
 

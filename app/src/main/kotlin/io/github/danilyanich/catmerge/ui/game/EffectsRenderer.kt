@@ -89,6 +89,10 @@ private fun DrawScope.drawUnitShape(shape: Path, center: Offset, size: Float, ro
   }
 }
 
+internal fun DrawScope.drawPetHeart(center: Offset, size: Float, alpha: Float) {
+  drawUnitShape(UnitHeart, center, size, -10f, Color(0xFFE84269), alpha)
+}
+
 // Shapes about one unit wide, centered on the origin.
 
 private val UnitHeart =

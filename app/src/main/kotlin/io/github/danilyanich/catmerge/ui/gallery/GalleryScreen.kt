@@ -16,12 +16,16 @@ import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.game.GameIcon
 import io.github.danilyanich.catmerge.ui.game.RoundIconButton
 import io.github.danilyanich.catmerge.ui.game.ScoreNumber
-import io.github.danilyanich.catmerge.ui.menu.CatPortrait
 import io.github.danilyanich.catmerge.ui.menu.Wallpaper
 import io.github.danilyanich.catmerge.ui.theme.Yarn
 
 @Composable
-internal fun GalleryScreen(collection: CatCollection, onHome: () -> Unit) {
+internal fun GalleryScreen(
+  collection: CatCollection,
+  onHome: () -> Unit,
+  onPet: (CatTier) -> Unit,
+  onPoke: (CatTier) -> Unit,
+) {
   Box(Modifier.fillMaxSize()) {
     Wallpaper()
     Column(Modifier.fillMaxSize().padding(20.dp)) {
@@ -40,7 +44,7 @@ internal fun GalleryScreen(collection: CatCollection, onHome: () -> Unit) {
                     .background(surface, RoundedCornerShape(22)),
                   contentAlignment = Alignment.TopCenter,
                 ) {
-                  CatPortrait(tier, Modifier.size(side * 0.92f), locked = count == null)
+                  CatPortrait(tier, Modifier.size(side * 0.92f), count == null, onPet, onPoke)
                   if (count != null) {
                     Box(
                       Modifier.align(Alignment.BottomCenter).padding(bottom = side * 0.035f)
@@ -64,5 +68,5 @@ internal fun GalleryScreen(collection: CatCollection, onHome: () -> Unit) {
 @Preview(widthDp = 800, heightDp = 1280)
 @Composable
 internal fun GalleryPreview() {
-  GalleryScreen(CatCollection(CatTier.entries.take(7).associateWith { 7 - it.level }), {})
+  GalleryScreen(CatCollection(CatTier.entries.take(7).associateWith { 7 - it.level }), {}, {}, {})
 }

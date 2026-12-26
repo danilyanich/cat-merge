@@ -62,7 +62,7 @@ fun GameScreen(viewModel: GameViewModel) {
   }
 
   if (viewModel.screen == Screen.Gallery) {
-    GalleryScreen(viewModel.collection, viewModel::home)
+    GalleryScreen(viewModel.collection, viewModel::home, viewModel::pet, viewModel::poke)
     return
   }
   if (viewModel.screen == Screen.Menu) {
@@ -72,6 +72,8 @@ fun GameScreen(viewModel: GameViewModel) {
       soundOn = viewModel.soundOn,
       onPlay = viewModel::play,
       onGallery = viewModel::openGallery,
+      onPet = viewModel::pet,
+      onPoke = viewModel::poke,
       onToggleSound = viewModel::toggleSound,
     )
     return

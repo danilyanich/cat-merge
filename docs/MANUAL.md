@@ -71,7 +71,7 @@ MainActivity                      Android entry point, full screen
         ├── GameEngine            rules: aim, drop, merge, score, warning
         │   └── JBox2dPhysics → JBox2D world (circles in a box)
         ├── CatAnimations               particles and landing squashes
-        ├── SoundDirector           Android SoundPool: 6 synthesized sounds, 2 meows
+        ├── SoundDirector           Android SoundPool: 7 synthesized sounds, 2 meows
         └── PreferencesGameStore  SharedPreferences with JSON
 ```
 
@@ -145,7 +145,7 @@ A good reading order:
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
-4. `SoundPlayer` creates the SoundPool and loads the 2 meows. Then it loads the 6 synthesized
+4. `SoundPlayer` creates the SoundPool and loads the 2 meows. Then it loads the 7 synthesized
    sounds. On the very first start, it renders these sounds into WAV files in the cache before it
    loads them.
 
@@ -457,7 +457,7 @@ The game has two kinds of sound:
 
 - **Synthesized sounds.** `SoundSynth`
   ([SoundSynth.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundSynth.kt))
-  computes 6 sounds with plain math: rising and falling sine tones, filtered noise, and bell tones.
+  computes 7 sounds with plain math: rising and falling sine tones, filtered noise, and bell tones.
   No recordings are involved.
 - **Recorded meows.** Two meows live in [`app/src/main/res/raw/`](../app/src/main/res/raw/). Both
   recordings are public domain (CC0) and come from Wikimedia Commons.
@@ -465,6 +465,7 @@ The game has two kinds of sound:
 
 | Sound | Shape | Plays when |
 |---|---|---|
+| Purr | A soft rumble with a 25 Hz pulse | A finger strokes a cat |
 | Drop | A "plip" that falls from 900 to 450 Hz in 0.08 s | A cat is dropped |
 | Land | A low thump from 150 to 70 Hz with a puff of noise | A dropped cat first lands |
 | Pop | A bubble pop that rises from 380 to 1100 Hz | Any merge |
@@ -475,12 +476,11 @@ The game has two kinds of sound:
 **The first start.** `SoundCache.file`
 ([SoundCache.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundCache.kt))
 renders each synthesized sound into a WAV file in the folder `cache/sounds/<lastUpdateTime>/`. Later starts reuse
-these files. Each install or update replaces the previous sound folder. If the cache is cleared, then the game renders them again. The sound files take about
-330 kB of the 737 kB cache on the tablet. The rest probably comes from Android's graphics caches.
+these files. Each install or update replaces the previous sound folder. If the cache is cleared, then the game renders them again. The game also synthesizes the purr locally.
 
 **Playback.** `SoundPlayer`
 ([SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt))
-loads all 8 sounds into an Android `SoundPool` with 8 streams. `SoundDirector.onEvent`
+loads all 9 sounds into an Android `SoundPool` with 8 streams. `SoundDirector.onEvent`
 ([SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt))
 picks the sound, the volume, and the playback speed for each event.
 
@@ -517,6 +517,7 @@ controls navigation:
 
 - **Start.** The app opens on the main menu. Home or Back on the pause or game-over card returns to the menu.
 - **Gallery.** Tap the framed cat to see all 11 tiers. Silhouettes mark locked cats.
+  Stroke any unlocked cat or the menu cat to make it lean, smile, purr and release hearts. A tap makes it hop and meow.
   The number under each unlocked cat counts pairs of that tier that merged. Back returns home.
 - **Pause.** The pause button, the back button during play, and leaving the app all pause the game.
   The transition from play to pause saves the game once. `GameEngine.hasProgress` determines whether to keep a save.
@@ -652,20 +653,22 @@ Android accepts an update only if it is signed with the same key as the installe
 
 ## 11. Tests
 
-All 70 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
+All 73 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
 the Mac in seconds.
 
 | Suite | Tests | What it checks |
 |---|---|---|
+| `GalleryLayoutTest` | 1 | Portrait and landscape grid fit |
+| `PettingTest` | 2 | Taps, strokes, hearts and release |
 | `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
-| [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 4 | Event cues, meow timing, muting, and cache replacement |
+| [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 5 | Petting, event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
 | [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 16 | Drops, landings, the tower fix, the aim limits, merges, chains, lions, the warning, the grace time, the fixed steps, the guide line, the restart, the same result for the same seed |
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
-| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 6 | The play button, saving and restoring, the best score, the restart, the sound setting, drops only during play |
+| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 7 | Gallery navigation, the play button, saving and restoring, the best score, the restart, the sound setting, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 8 | The faces, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |

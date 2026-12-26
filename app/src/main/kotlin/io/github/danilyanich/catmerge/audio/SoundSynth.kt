@@ -13,6 +13,7 @@ import kotlin.random.Random
 
 /** The sounds that the game synthesizes itself, so they need no recordings. */
 internal enum class SynthSound(val fileName: String) {
+  Purr("purr"),
   /** A soft "plip" when a cat leaves the dropper. */
   Drop("drop"),
   /** A soft thump when a dropped cat lands. */
@@ -37,6 +38,7 @@ internal object SoundSynth {
 
   fun render(sound: SynthSound): ShortArray =
     when (sound) {
+      SynthSound.Purr -> toPcm(purr(), peak = 0.65)
       SynthSound.Drop -> toPcm(sweep(0.08, from = 900.0, to = 450.0, decay = 0.022), peak = 0.55)
       SynthSound.Land -> toPcm(thump(), peak = 0.75)
       SynthSound.Pop -> toPcm(pop(), peak = 0.8)
@@ -84,6 +86,20 @@ internal object SoundSynth {
       out[i] = (sin(phase) + 0.2 * sin(2 * phase)) * envelope(t, attack = 0.002, decay = decay)
     }
     return out
+  }
+
+  /** A soft rumble with a pulsing breath and a smooth attack and release. */
+  private fun purr(): DoubleArray {
+    val noise = Random(23)
+    var breath = 0.0
+    return DoubleArray(samples(0.8)) { i ->
+      val t = i.toDouble() / SAMPLE_RATE
+      breath += 0.06 * (noise.nextDouble(-1.0, 1.0) - breath)
+      val pulse = 2 * PI * 25 * t + 0.35 * sin(2 * PI * 2 * t)
+      val rumble = sin(5 * pulse) + 0.4 * sin(8 * pulse)
+      val swell = minOf(1.0, t / 0.08, (0.8 - t) / 0.14)
+      (rumble + 1.8 * breath) * (0.58 + 0.42 * sin(pulse)) * swell
+    }
   }
 
   /** A bubble pop: a quick upward glide plus a tiny click. */

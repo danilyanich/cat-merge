@@ -28,6 +28,21 @@ class SoundDirectorTest {
   private val merge = GameEvent.Merged(1, CatTier.GRAY_TABBY, 1f, 1f, 30)
 
   @Test
+  fun pettingRespectsMuteAndSpacesPurrsAcrossCats() {
+    director.muted = true
+    director.onPet(CatTier.LION)
+    director.onPoke(CatTier.LION)
+    director.muted = false
+    director.onPet(CatTier.BLACK_KITTEN)
+    now = 699
+    director.onPet(CatTier.LION)
+    now = 700
+    director.onPet(CatTier.LION)
+    director.onPoke(CatTier.LION)
+    assertEquals(listOf("Purr", "Purr", "Meow"), cues)
+  }
+
+  @Test
   fun chainsKeepEveryPopButSpaceOutMeows() {
     director.onEvent(merge)
     now = 149

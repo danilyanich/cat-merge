@@ -13,6 +13,7 @@ internal interface SoundOutput {
 /** Maps events to cues. The clock measures elapsed milliseconds. */
 internal class SoundDirector(private val output: SoundOutput, private val nowMillis: () -> Long) : GameSounds {
   private var lastMeow: Long? = null
+  private var lastPurr: Long? = null
 
   override var muted: Boolean = false
 
@@ -39,6 +40,18 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
 
   override fun onNewBest() {
     if (!muted) play(SynthSound.Chime, volume = 0.9f)
+  }
+
+  override fun onPet(tier: CatTier) {
+    if (muted) return
+    val now = nowMillis()
+    lastPurr?.let { if (now - it < 700L) return }
+    lastPurr = now
+    play(SynthSound.Purr, volume = 0.55f, rate = 1.15f - (tier.level - 1) * 0.03f)
+  }
+
+  override fun onPoke(tier: CatTier) {
+    if (!muted) meow(tier)
   }
 
   override fun release() {

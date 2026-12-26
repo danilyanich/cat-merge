@@ -1,0 +1,98 @@
+package io.github.danilyanich.catmerge.ui.gallery
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.pointer.pointerInput
+import io.github.danilyanich.catmerge.game.CatTier
+import io.github.danilyanich.catmerge.ui.art.CatFace
+import io.github.danilyanich.catmerge.ui.art.CatSprites
+import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.game.drawPetHeart
+import io.github.danilyanich.catmerge.ui.game.isBlinking
+
+@Composable
+internal fun CatPortrait(
+  tier: CatTier,
+  modifier: Modifier,
+  locked: Boolean,
+  onPet: (CatTier) -> Unit,
+  onPoke: (CatTier) -> Unit,
+) {
+  val sprites = remember { CatSprites() }
+  if (locked) {
+    Canvas(modifier) {
+      val body = sprites.body(tier, size.minDimension * 0.32f)
+      drawImage(
+        body,
+        topLeft = center - Offset(body.width / 2f, body.height / 2f),
+        colorFilter = ColorFilter.tint(Color(0xFF766259)),
+      )
+    }
+    return
+  }
+
+  val pet = remember(tier) { Petting() }
+  var clock by remember(tier) { mutableDoubleStateOf(0.0) }
+  LaunchedEffect(pet) {
+    var previous = withFrameNanos { it }
+    while (true) {
+      withFrameNanos { now ->
+        val seconds = ((now - previous) / 1e9).coerceIn(0.0, 0.1)
+        previous = now
+        pet.advance(seconds.toFloat())
+        clock += seconds
+      }
+    }
+  }
+  Canvas(
+    modifier.pointerInput(pet) {
+      awaitEachGesture {
+        val down = awaitFirstDown()
+        pet.begin()
+        try {
+          while (true) {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            val p = change.position
+            val delta = p - change.previousPosition
+            if (pet.move(p.x / size.width, p.y / size.height, delta.x / size.width, delta.y / size.height)) {
+              onPet(tier)
+            }
+            change.consume()
+            if (!change.pressed) {
+              if (pet.end(change.uptimeMillis - down.uptimeMillis)) onPoke(tier)
+              break
+            }
+          }
+        } finally {
+          pet.cancel()
+        }
+      }
+    }
+  ) {
+    val time = clock
+    val d = size.minDimension
+    val face = when {
+      pet.happy -> CatFace.Happy
+      isBlinking(tier.level, time) -> CatFace.Blink
+      else -> CatFace.Idle
+    }
+    drawCat(
+      sprites, tier, center + Offset(pet.lean * d * 0.05f, -pet.hop * d * 0.08f), d * 0.32f,
+      angle = -pet.lean * 0.24f, face = face,
+      scaleX = if (pet.squash) 1.06f else 1f,
+      scaleY = if (pet.squash) 0.92f else 1f,
+      pivotY = 1f,
+    )
+    for (heart in pet.hearts) {
+      val progress = heart.age / 0.8f
+      val position = Offset(heart.x * d, (heart.y - 0.1f - progress * 0.42f) * d)
+      drawPetHeart(position, d * (0.1f + 0.05f * progress), 1f - progress)
+    }
+  }
+}
