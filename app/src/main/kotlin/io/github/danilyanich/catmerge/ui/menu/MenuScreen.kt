@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.danilyanich.catmerge.game.CatTier
@@ -42,10 +43,11 @@ internal fun MenuScreen(
   soundOn: Boolean,
   onPlay: () -> Unit,
   onToggleSound: () -> Unit,
+  onGallery: () -> Unit,
 ) {
   BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Wallpaper()
-    val side = minOf(maxWidth, maxHeight, 940.dp)
+    val side = minOf(maxWidth, maxHeight, 940.dp, maxOf(maxWidth, maxHeight) / 1.25f)
     val portrait = maxWidth < maxHeight
     val hero: @Composable () -> Unit = {
       Box(Modifier.size(side * 0.68f)) {
@@ -65,10 +67,13 @@ internal fun MenuScreen(
       ) {
         BestScore(best, side * 0.072f)
         RoundIconButton(GameIcon.Play, onPlay, side * 0.25f, Yarn, Color.White)
-        RoundIconButton(
-          if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
-          onToggleSound, side * 0.12f, Cardboard, Color.White,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(side * 0.045f)) {
+          RoundIconButton(GameIcon.Gallery, onGallery, side * 0.12f, Color(0xFF728FA6), Color.White)
+          RoundIconButton(
+            if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
+            onToggleSound, side * 0.12f, Cardboard, Color.White,
+          )
+        }
       }
     }
     if (portrait) {
@@ -86,14 +91,24 @@ internal fun MenuScreen(
 }
 
 @Composable
-internal fun CatPortrait(tier: CatTier, modifier: Modifier) {
+internal fun CatPortrait(tier: CatTier, modifier: Modifier, locked: Boolean = false) {
   val sprites = remember { CatSprites() }
   Canvas(modifier) {
-    drawCat(sprites, tier, center, size.minDimension * 0.32f)
+    val radius = size.minDimension * 0.32f
+    if (locked) {
+      val body = sprites.body(tier, radius)
+      drawImage(
+        body,
+        topLeft = center - Offset(body.width / 2f, body.height / 2f),
+        colorFilter = ColorFilter.tint(Color(0xFF766259)),
+      )
+    } else {
+      drawCat(sprites, tier, center, radius)
+    }
   }
 }
 
 @Preview(widthDp = 1280, heightDp = 800)
 @Preview(widthDp = 800, heightDp = 1280)
 @Composable
-internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, {}, {})
+internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, {}, {}, {})

@@ -516,6 +516,8 @@ controls navigation:
 ```
 
 - **Start.** The app opens on the main menu. Home or Back on the pause or game-over card returns to the menu.
+- **Gallery.** Tap the framed cat to see all 11 tiers. Silhouettes mark locked cats.
+  The number under each unlocked cat counts pairs of that tier that merged. Back returns home.
 - **Pause.** The pause button, the back button during play, and leaving the app all pause the game.
   The transition from play to pause saves the game once. `GameEngine.hasProgress` determines whether to keep a save.
 - **Leaving the app.** `GameScreen` listens for Android's `ON_PAUSE` event and then calls
@@ -650,7 +652,7 @@ Android accepts an update only if it is signed with the same key as the installe
 
 ## 11. Tests
 
-All 68 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
+All 70 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
 the Mac in seconds.
 
 | Suite | Tests | What it checks |

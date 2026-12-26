@@ -39,6 +39,7 @@ import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameState
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.gallery.GalleryScreen
 import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
 import io.github.danilyanich.catmerge.ui.menu.MenuScreen
 import io.github.danilyanich.catmerge.ui.theme.Ink
@@ -60,12 +61,17 @@ fun GameScreen(viewModel: GameViewModel) {
     onDispose { view.keepScreenOn = false }
   }
 
+  if (viewModel.screen == Screen.Gallery) {
+    GalleryScreen(viewModel.collection, viewModel::home)
+    return
+  }
   if (viewModel.screen == Screen.Menu) {
     MenuScreen(
       tier = viewModel.collection.counts.keys.maxOrNull() ?: CatTier.GINGER_TABBY,
       best = maxOf(viewModel.bestScore, viewModel.score),
       soundOn = viewModel.soundOn,
       onPlay = viewModel::play,
+      onGallery = viewModel::openGallery,
       onToggleSound = viewModel::toggleSound,
     )
     return
@@ -206,7 +212,7 @@ internal fun GameScreenContent(
           onPlayAgain = actions.onRestart,
           onHome = actions.onHome,
         )
-      Screen.Playing, Screen.Menu -> Unit
+      Screen.Playing, Screen.Menu, Screen.Gallery -> Unit
     }
   }
 }

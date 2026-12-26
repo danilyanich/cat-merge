@@ -47,6 +47,28 @@ class GameViewModelTest {
   }
 
   @Test
+  fun visitingTheGalleryKeepsThePileAndDoesNotCountADropAsAMerge() {
+    val store = InMemoryGameStore()
+    val game = GameViewModel(GameEngine(seed = 9), RecordingSounds(), store)
+    val tier = game.state.heldTier!!
+    game.play()
+    game.drop()
+    game.pause()
+    game.home()
+    assertTrue(store.collection.unseen)
+    game.openGallery()
+    assertEquals(Screen.Gallery, game.screen)
+    assertFalse(store.collection.unseen)
+    game.drop()
+    game.runFrames(1f)
+    assertEquals(0.0, game.state.time, 0.0)
+    game.home()
+    game.play()
+    assertEquals(tier, game.state.cats.single().tier)
+    assertEquals(mapOf(tier to 0), game.collection.counts)
+  }
+
+  @Test
   fun theGameWaitsForThePlayButton() {
     val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 1), RecordingSounds(), InMemoryGameStore())
     assertEquals(Screen.Menu, viewModel.screen)

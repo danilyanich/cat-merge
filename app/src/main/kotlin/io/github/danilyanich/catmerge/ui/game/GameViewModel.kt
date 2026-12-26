@@ -25,6 +25,7 @@ class GameViewModel(
 
   enum class Screen {
     Menu,
+    Gallery,
     Paused,
     Playing,
     GameOver,
@@ -113,6 +114,15 @@ class GameViewModel(
     pause()
     screen = Screen.Menu
     lastFrameNanos = 0L
+  }
+
+  fun openGallery() {
+    if (screen != Screen.Menu) return
+    screen = Screen.Gallery
+    if (collection.unseen) {
+      collection = collection.copy(unseen = false)
+      store.collection = collection
+    }
   }
 
   fun pause() {
