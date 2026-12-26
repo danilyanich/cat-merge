@@ -469,7 +469,7 @@ The game has two kinds of sound:
 | Drop | A "plip" that falls from 900 to 450 Hz in 0.08 s | A cat is dropped |
 | Land | A low thump from 150 to 70 Hz with a puff of noise | A dropped cat first lands |
 | Pop | A bubble pop that rises from 380 to 1100 Hz | Any merge |
-| Chime | The notes C5, E5, G5, C6 | A lion appears, two lions vanish, or a new best score |
+| Chime | The notes C5, E5, G5, C6 | A discovery, a lion, a lion pair, or a new best score |
 | UhOh | The notes E5, C5 | A warning starts |
 | Lullaby | The notes G4, E4, C4 | The game is over |
 
@@ -517,6 +517,8 @@ controls navigation:
 
 - **Start.** The app opens on the main menu. Home or Back on the pause or game-over card returns to the menu.
 - **Gallery.** Tap the framed cat to see all 11 tiers. Silhouettes mark locked cats.
+  The first appearance of each tier produces sparkles and a chime. The gallery button shows a
+  pink dot until the player opens the gallery. The sound switch also mutes petting and discoveries.
   Stroke any unlocked cat or the menu cat to make it lean, smile, purr and release hearts. A tap makes it hop and meow.
   The number under each unlocked cat counts pairs of that tier that merged. Back returns home.
 - **Pause.** The pause button, the back button during play, and leaving the app all pause the game.
@@ -568,8 +570,7 @@ Earlier merge totals cannot be recovered. Restarting a round keeps the collectio
   A bad save never crashes the app. [Section 15](#15-changing-the-save-format) explains the
   versions.
 - A game over and a restart both delete the save. The best score stays.
-- SharedPreferences reads synchronously. So a saved pile appears in the very first frame, with no
-  empty frame before it.
+- SharedPreferences reads synchronously. The game restores the pile before the player taps Play.
 - Updating the app keeps the data. Uninstalling and `pm clear` delete it.
 - Android backup includes the data
   ([data_extraction_rules.xml](../app/src/main/res/xml/data_extraction_rules.xml)).
@@ -653,7 +654,7 @@ Android accepts an update only if it is signed with the same key as the installe
 
 ## 11. Tests
 
-All 73 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
+All 74 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
 the Mac in seconds.
 
 | Suite | Tests | What it checks |
@@ -668,7 +669,7 @@ the Mac in seconds.
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
-| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 7 | Gallery navigation, the play button, saving and restoring, the best score, the restart, the sound setting, drops only during play |
+| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 8 | Discovery, gallery navigation, the play button, saving and restoring, the best score, the restart, the sound setting, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 8 | The faces, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |
@@ -729,6 +730,8 @@ android preview render --fqn=io.github.danilyanich.catmerge.ui.art.CatGalleryKt.
 
 | Preview | Shows |
 |---|---|
+| `io.github.danilyanich.catmerge.ui.menu.MenuScreenKt.MenuPreview` | The menu with a new discovery |
+| `io.github.danilyanich.catmerge.ui.gallery.GalleryScreenKt.GalleryPreview` | The gallery with seven unlocked cats |
 | `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.GameScreenPreview` | The game in landscape and in portrait |
 | `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.PausedPreview` | The pause card |
 | `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.GameOverPreview` | The game-over card with a new best score |

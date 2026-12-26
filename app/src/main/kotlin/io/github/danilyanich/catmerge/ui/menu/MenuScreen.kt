@@ -3,6 +3,7 @@ package io.github.danilyanich.catmerge.ui.menu
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ internal fun Wallpaper() {
 internal fun MenuScreen(
   tier: CatTier,
   best: Int,
+  unseen: Boolean,
   soundOn: Boolean,
   onPlay: () -> Unit,
   onToggleSound: () -> Unit,
@@ -67,7 +69,15 @@ internal fun MenuScreen(
         BestScore(best, side * 0.072f)
         RoundIconButton(GameIcon.Play, onPlay, side * 0.25f, Yarn, Color.White)
         Row(horizontalArrangement = Arrangement.spacedBy(side * 0.045f)) {
-          RoundIconButton(GameIcon.Gallery, onGallery, side * 0.12f, Color(0xFF728FA6), Color.White)
+          Box {
+            RoundIconButton(GameIcon.Gallery, onGallery, side * 0.12f, Color(0xFF728FA6), Color.White)
+            if (unseen) {
+              Box(
+                Modifier.align(Alignment.TopEnd).size(side * 0.033f)
+                  .background(Color.White, CircleShape).padding(3.dp).background(Yarn, CircleShape)
+              )
+            }
+          }
           RoundIconButton(
             if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
             onToggleSound, side * 0.12f, Cardboard, Color.White,
@@ -92,4 +102,4 @@ internal fun MenuScreen(
 @Preview(widthDp = 1280, heightDp = 800)
 @Preview(widthDp = 800, heightDp = 1280)
 @Composable
-internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, {}, {}, {}, {}, {})
+internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, true, {}, {}, {}, {}, {})

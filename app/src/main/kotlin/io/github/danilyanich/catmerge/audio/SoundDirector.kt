@@ -50,6 +50,11 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
     play(SynthSound.Purr, volume = 0.55f, rate = 1.15f - (tier.level - 1) * 0.03f)
   }
 
+  override fun onDiscovery(tier: CatTier) {
+    // Every lion merge already has a chime.
+    if (!muted && tier != CatTier.LION) play(SynthSound.Chime, volume = 0.55f)
+  }
+
   override fun onPoke(tier: CatTier) {
     if (!muted) meow(tier)
   }

@@ -20,6 +20,10 @@ class GameViewModelTest {
     override var muted = false
     val events = mutableListOf<GameEvent>()
     var newBest = 0
+    val discoveries = mutableListOf<CatTier>()
+    override fun onDiscovery(tier: CatTier) {
+      discoveries += tier
+    }
 
     override fun onEvent(event: GameEvent) {
       events += event
@@ -46,6 +50,25 @@ class GameViewModelTest {
 
   private companion object {
     const val FRAME_NANOS = 11_111_111L
+  }
+
+  @Test
+  fun onlyTheFirstDropOfATierCelebratesEvenAfterRestart() {
+    val sounds = RecordingSounds()
+    val store = InMemoryGameStore()
+    val engine = GameEngine(GameConfig(spawnWeights = listOf(1, 0, 0, 0, 0)), seed = 12)
+    val game = GameViewModel(engine, sounds, store)
+    game.play()
+    game.drop()
+    assertTrue(game.animations.particles.items.any { it.kind == Particles.Kind.Sparkle })
+    game.home()
+    game.openGallery()
+    game.home()
+    game.play()
+    game.restart()
+    game.drop()
+    assertEquals(listOf(CatTier.BLACK_KITTEN), sounds.discoveries)
+    assertFalse(store.collection.unseen)
   }
 
   @Test

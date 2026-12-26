@@ -95,12 +95,25 @@ class GameViewModel(
   private fun handleEvents() {
     val before = collection
     for (event in engine.drainEvents()) {
-      collection = collection.record(event)
+      val previous = collection
+      collection = previous.record(event)
       animations.onEvent(event, engine)
       sounds.onEvent(event)
+      if (collection.counts.size > previous.counts.size) {
+        when (event) {
+          is GameEvent.Dropped -> discover(event.tier, event.x, engine.config.dropY)
+          is GameEvent.Merged -> discover(event.tier, event.x, event.y)
+          else -> Unit
+        }
+      }
       if (event is GameEvent.GameOver) onGameOver()
     }
     if (collection != before) store.collection = collection
+  }
+
+  private fun discover(tier: CatTier, x: Float, y: Float) {
+    animations.particles.sparkle(x, y, tier.radius)
+    sounds.onDiscovery(tier)
   }
 
   fun play() {

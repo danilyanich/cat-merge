@@ -95,6 +95,20 @@ internal class Particles(seed: Long = 1L) {
     while (particles.size > MAX_PARTICLES) particles.removeAt(0)
   }
 
+  fun sparkle(x: Float, y: Float, radius: Float) {
+    repeat(12) { index ->
+      val angle = index * PI.toFloat() / 6f
+      val dx = cos(angle)
+      val dy = sin(angle)
+      particles += Particle(
+        Kind.Sparkle, x + dx * radius, y + dy * radius,
+        vx = dx * 2f, vy = dy * 2f, size = if (index % 2 == 0) 0.55f else 0.34f,
+        color = if (index % 2 == 0) SparkleYellow else Color.White,
+        life = 0.95f, gravity = 2f, spin = 100f,
+      )
+    }
+  }
+
   /** Confetti that rains down from ([x], [y]), for a new best score. */
   fun celebrate(x: Float, y: Float) {
     repeat(70) {
