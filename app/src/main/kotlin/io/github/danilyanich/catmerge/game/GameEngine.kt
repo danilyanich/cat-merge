@@ -12,17 +12,11 @@ import kotlin.random.Random
  *
  * The engine is not thread-safe. The UI calls it from the main thread only.
  */
-class GameEngine
-internal constructor(
-  val config: GameConfig,
-  seed: Long,
-  private val physics: CatPhysics,
+class GameEngine(
+  val config: GameConfig = GameConfig(),
+  seed: Long = System.nanoTime(),
 ) {
-
-  constructor(
-    config: GameConfig = GameConfig(),
-    seed: Long = System.nanoTime(),
-  ) : this(config, seed, JBox2dPhysics(config))
+  private val physics = JBox2dPhysics(config)
 
   enum class Phase {
     Playing,
@@ -96,7 +90,7 @@ internal constructor(
     val tier = heldTier ?: return false
     // A tiny random offset breaks the perfect symmetry of the simulation: cats dropped on the same
     // spot topple like a real pile instead of balancing in a tower.
-    val jitter = (random.nextFloat() * 2 - 1) * DROP_JITTER
+    val jitter = (random.nextFloat() * 2 - 1) * config.dropJitter
     val x = (aimX + jitter).coerceIn(tier.radius, config.boxWidth - tier.radius)
     spawn(tier, x, config.dropY, Cat.Origin.Dropped)
     heldTier = null
@@ -357,8 +351,5 @@ internal constructor(
 
     /** A landing slows the fall by at least this much within one step (units per second). */
     const val LANDING_SPEED_CHANGE = 2f
-
-    /** Largest random sideways offset of a drop, in world units (a few pixels on the tablet). */
-    const val DROP_JITTER = 0.04f
   }
 }

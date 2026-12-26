@@ -16,6 +16,8 @@ data class GameConfig(
   val dropY: Float = 13.8f,
   /** Stronger than real gravity, because a 10-unit box should feel like a small cardboard box. */
   val gravity: Float = 40f,
+  /** Maximum sideways offset of a drop, in world units. */
+  val dropJitter: Float = 0.04f,
   /** Time between a drop and the next cat in the dropper. */
   val dropCooldownSeconds: Float = 0.5f,
   /** A freshly dropped cat does not count for the yarn line during this time. */
@@ -45,6 +47,7 @@ data class GameConfig(
   val restingSpeed: Float = 0.05f,
 ) {
   init {
+    require(dropJitter >= 0f && dropJitter.isFinite())
     require(spawnWeights.size == CatTier.SPAWNABLE.size) { "One spawn weight per spawnable cat" }
     require(spawnWeights.all { it >= 0 } && spawnWeights.sum() > 0) { "Spawn weights must be positive" }
     require(dropY - CatTier.SPAWNABLE.last().radius > boxHeight) { "The dropper must hang above the rim" }

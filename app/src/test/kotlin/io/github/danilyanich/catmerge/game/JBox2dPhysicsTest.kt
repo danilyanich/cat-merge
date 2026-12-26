@@ -7,7 +7,7 @@ import org.junit.Test
 
 class JBox2dPhysicsTest {
 
-  /** Merges remove cats from under sleeping cats. Every physics engine behind [CatPhysics] must wake them. */
+  /** Merges remove cats from under sleeping cats. JBox2D must wake them. */
   @Test
   fun aSleepingCatFallsWhenTheCatsBelowItDisappear() {
     val small = 0.42f

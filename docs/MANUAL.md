@@ -69,8 +69,7 @@ MainActivity                      Android entry point, full screen
 └── GameScreen (Compose)          touch input, frame loop, HUD, overlays
     └── GameViewModel             screens, saving, best score, sound setting
         ├── GameEngine            rules: aim, drop, merge, score, warning
-        │   └── CatPhysics        small interface
-        │       └── JBox2dPhysics → JBox2D world (circles in a box)
+        │   └── JBox2dPhysics → JBox2D world (circles in a box)
         ├── Effects               particles and landing squashes
         ├── SoundPlayer           Android SoundPool: 6 synthesized sounds, 2 meows
         └── PreferencesGameStore  SharedPreferences with JSON
@@ -81,7 +80,7 @@ The Kotlin sources live under
 
 | Folder | Files | Job | Uses Android? |
 |---|---|---|---|
-| [`game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/) | `GameEngine`, `GameConfig`, `CatTier`, `Cat`, `GameEvent`, `CatPhysics`, `JBox2dPhysics`, `WeightedPick`, `SavedGame` | Rules and physics | No |
+| [`game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/) | `GameEngine`, `GameConfig`, `CatTier`, `Cat`, `GameEvent`, `JBox2dPhysics`, `WeightedPick`, `SavedGame` | Rules and physics | No |
 | [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `Effects`, `EffectsRenderer`, `CatMood`, `Overlays`, `GameIcons` | The screen | Yes |
 | [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatLook`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings | Compose graphics only |
 | [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color`, `Theme` | The fixed colors | Yes |
@@ -187,7 +186,7 @@ Code: [GameEngine.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game
 [StageRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt)
 
 **Step 4: the finger lifts.** The handler calls `GameViewModel.drop`, which calls `GameEngine.drop`.
-The engine shifts the drop sideways by a random amount of at most 0.04 units. Without this offset,
+The engine shifts the drop sideways by a random amount of at most `GameConfig.dropJitter` (0.04 units). Without this offset,
 cats dropped on exactly the same spot balance in a perfect tower. Then the engine creates the cat at
 the dropper height, starts the 0.5-second cooldown, and records a `Dropped` event.
 
@@ -329,15 +328,10 @@ holds every number for the rules and the physics. Its `init` block checks the va
 
 ## 6. The physics
 
-The engine talks to the physics only through the small interface `CatPhysics`
-([CatPhysics.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/CatPhysics.kt)).
-The interface can add a body, remove a body, clear the world, step, read a body, and list the
-touching pairs. So a different physics library could replace JBox2D without any change to the rules.
-
-`JBox2dPhysics`
-([JBox2dPhysics.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt))
-implements this interface with JBox2D 2.2.1.1. JBox2D is a pure-Java version of Box2D, so it needs
-no native code.
+The engine uses the adapter `JBox2dPhysics`
+([JBox2dPhysics.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt)).
+Only this class uses JBox2D types. It creates bodies, advances the simulation, and reports
+positions and contacts. JBox2D 2.2.1.1 is a pure-Java version of Box2D.
 
 - **The world.** Gravity is 40 units per second squared, pointing down. That is stronger than real
   gravity, so the box feels like a small cardboard box.
