@@ -7,9 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import io.github.danilyanich.catmerge.audio.GameSounds
-import io.github.danilyanich.catmerge.audio.NoSounds
 import io.github.danilyanich.catmerge.data.GameStore
-import io.github.danilyanich.catmerge.data.InMemoryGameStore
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.game.GameEvent
@@ -21,8 +19,8 @@ import io.github.danilyanich.catmerge.game.GameEvent
  */
 class GameViewModel(
   val engine: GameEngine = GameEngine(),
-  private val sounds: GameSounds = NoSounds,
-  private val store: GameStore = InMemoryGameStore(),
+  private val sounds: GameSounds,
+  private val store: GameStore,
 ) : ViewModel() {
 
   enum class Screen {

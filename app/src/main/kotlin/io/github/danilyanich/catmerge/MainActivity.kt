@@ -5,6 +5,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.danilyanich.catmerge.audio.SoundPlayer
+import io.github.danilyanich.catmerge.data.PreferencesGameStore
+import io.github.danilyanich.catmerge.ui.game.GameViewModel
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -19,7 +23,12 @@ class MainActivity : ComponentActivity() {
     volumeControlStream = AudioManager.STREAM_MUSIC
     enableEdgeToEdge()
     hideSystemBars()
-    setContent { CatMergeTheme { GameScreen() } }
+    setContent {
+      val game = viewModel {
+        GameViewModel(sounds = SoundPlayer(applicationContext), store = PreferencesGameStore(applicationContext))
+      }
+      CatMergeTheme { GameScreen(game) }
+    }
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {

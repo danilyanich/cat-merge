@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -39,9 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.danilyanich.catmerge.audio.SoundPlayer
-import io.github.danilyanich.catmerge.data.PreferencesGameStore
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameEngine
@@ -55,12 +51,7 @@ import io.github.danilyanich.catmerge.ui.theme.RoomWall
 import kotlin.math.roundToInt
 
 @Composable
-fun GameScreen(
-  viewModel: GameViewModel = run {
-    val context = LocalContext.current.applicationContext
-    viewModel { GameViewModel(sounds = SoundPlayer(context), store = PreferencesGameStore(context)) }
-  }
-) {
+fun GameScreen(viewModel: GameViewModel) {
   LaunchedEffect(viewModel) {
     while (true) withFrameNanos(viewModel::onFrame)
   }

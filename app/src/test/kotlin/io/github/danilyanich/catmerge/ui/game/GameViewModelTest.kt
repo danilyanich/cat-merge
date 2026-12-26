@@ -48,7 +48,7 @@ class GameViewModelTest {
 
   @Test
   fun theGameWaitsForThePlayButton() {
-    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 1))
+    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 1), RecordingSounds(), InMemoryGameStore())
     assertEquals(Screen.Paused, viewModel.screen)
 
     viewModel.runFrames(1f)
@@ -62,7 +62,7 @@ class GameViewModelTest {
   @Test
   fun pausingSavesThePileAndANewViewModelRestoresIt() {
     val store = InMemoryGameStore()
-    val first = GameViewModel(GameEngine(GameConfig(), seed = 2), store = store)
+    val first = GameViewModel(GameEngine(GameConfig(), seed = 2), RecordingSounds(), store)
     first.play()
     first.drop()
     first.runFrames(1.5f)
@@ -71,7 +71,7 @@ class GameViewModelTest {
 
     val saved = store.savedGame
     assertNotNull(saved)
-    val second = GameViewModel(GameEngine(GameConfig(), seed = 3), store = store)
+    val second = GameViewModel(GameEngine(GameConfig(), seed = 3), RecordingSounds(), store)
     assertEquals(Screen.Paused, second.screen)
     assertEquals(saved!!.cats.map { it.tier }, second.engine.cats.map { it.tier })
     assertTrue(second.hasProgress)
@@ -101,7 +101,7 @@ class GameViewModelTest {
 
   @Test
   fun restartStartsAnEmptyGame() {
-    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 5))
+    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 5), RecordingSounds(), InMemoryGameStore())
     viewModel.play()
     viewModel.drop()
     viewModel.runFrames(1f)
@@ -130,7 +130,7 @@ class GameViewModelTest {
 
   @Test
   fun dropsOnlyWorkDuringPlay() {
-    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 8))
+    val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 8), RecordingSounds(), InMemoryGameStore())
     viewModel.drop()
     assertTrue(viewModel.engine.cats.isEmpty())
 

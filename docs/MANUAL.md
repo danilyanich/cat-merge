@@ -141,10 +141,10 @@ A good reading order:
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
-3. `GameScreen` asks Android for its `GameViewModel` and passes it a `SoundPlayer` and a
-   `PreferencesGameStore`. Android keeps the view model alive through rotations.
+3. `MainActivity` asks Android for its `GameViewModel` and passes it a `SoundPlayer` and a
+   `PreferencesGameStore`. It passes the view model to `GameScreen`. Android keeps the view model alive through rotations.
 
-   Code: [GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt)
+   Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
 4. `SoundPlayer` creates the SoundPool and loads the 2 meows. Then it loads the 6 synthesized
    sounds. On the very first start, it renders these sounds into WAV files in the cache before it
@@ -500,9 +500,7 @@ volume
 ([MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)).
 The sound button on the pause card mutes all sounds, and the game remembers this setting.
 
-**Tests and previews** use `NoSounds`
-([GameSounds.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/GameSounds.kt)),
-which plays nothing.
+**Tests** use `RecordingSounds` and `InMemoryGameStore`. Previews draw the screen directly.
 
 ## 9. Screens, pausing, and saving
 

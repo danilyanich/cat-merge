@@ -17,17 +17,6 @@ interface GameSounds {
   fun release()
 }
 
-/** Silence, for previews and tests. */
-object NoSounds : GameSounds {
-  override var muted: Boolean = true
-
-  override fun onEvent(event: GameEvent) = Unit
-
-  override fun onNewBest() = Unit
-
-  override fun release() = Unit
-}
-
 /**
  * Playback rate of the meow for a cat level: a kitten meows high and fast, a lion low and slow.
  * The rates stay inside the range 0.5 to 2.0 that SoundPool supports.

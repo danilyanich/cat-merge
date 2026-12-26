@@ -16,13 +16,6 @@ interface GameStore {
   var savedGame: SavedGame?
 }
 
-/** Forgets everything when the app closes. For previews and tests. */
-class InMemoryGameStore : GameStore {
-  override var bestScore: Int = 0
-  override var soundOn: Boolean = true
-  override var savedGame: SavedGame? = null
-}
-
 /**
  * Keeps the data in SharedPreferences. Reads are synchronous, so a saved pile shows up at once at
  * start; writes happen in the background.
