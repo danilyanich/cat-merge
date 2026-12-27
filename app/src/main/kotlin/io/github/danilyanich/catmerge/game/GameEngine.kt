@@ -166,9 +166,11 @@ class GameEngine(
       nextTier = nextTier,
       aimX = aimX,
       biggestTier = biggestTier,
+      warningElapsed = warningElapsed,
+      cooldown = cooldown.coerceAtLeast(0f),
       cats =
         catsById.values.map {
-          SavedCat(it.tier, it.x, it.y, it.angle, it.vx, it.vy, it.angularVelocity, it.origin, time - it.bornAt)
+          SavedCat(it.tier, it.x, it.y, it.angle, it.vx, it.vy, it.angularVelocity, it.origin, time - it.bornAt, it.hasLanded)
         },
     )
 
@@ -180,7 +182,8 @@ class GameEngine(
     heldTier = saved.heldTier
     nextTier = saved.nextTier
     biggestTier = saved.biggestTier
-    cooldown = if (saved.heldTier == null) config.dropCooldownSeconds else 0f
+    warningElapsed = saved.warningElapsed.coerceIn(0f, config.warningSeconds)
+    cooldown = saved.cooldown ?: if (saved.heldTier == null) config.dropCooldownSeconds else 0f
     for (savedCat in saved.cats) {
       val cat = Cat(nextCatId++, savedCat.tier, time - savedCat.age, savedCat.origin)
       cat.x = savedCat.x
@@ -192,7 +195,7 @@ class GameEngine(
       cat.previousX = cat.x
       cat.previousY = cat.y
       cat.previousAngle = cat.angle
-      cat.hasLanded = true
+      cat.hasLanded = savedCat.hasLanded
       physics.add(cat.id, cat.radius, cat.x, cat.y, cat.vx, cat.vy, cat.angle, cat.angularVelocity)
       catsById[cat.id] = cat
     }

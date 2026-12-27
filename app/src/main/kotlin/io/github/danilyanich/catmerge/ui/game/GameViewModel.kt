@@ -66,6 +66,7 @@ class GameViewModel(
     private set
 
   private var lastFrameNanos = 0L
+  private var lastSaveTime = 0.0
 
   var collection by mutableStateOf(store.collection)
     private set
@@ -73,6 +74,7 @@ class GameViewModel(
   init {
     store.savedGame?.let { saved ->
       engine.restore(saved)
+      lastSaveTime = engine.time
       // Older builds saved the pile but had no collection. Recover visible cats without guessing counts.
       for (cat in saved.cats) collection = collection.discover(cat.tier)
       saved.biggestTier?.let { collection = collection.discover(it) }
@@ -88,6 +90,7 @@ class GameViewModel(
     lastFrameNanos = frameTimeNanos
     if (screen == Screen.Playing && seconds > 0f) engine.update(seconds)
     handleEvents()
+    if (screen == Screen.Playing && engine.time - lastSaveTime >= SAVE_INTERVAL) save()
     animations.update(seconds.coerceIn(0f, MAX_EFFECT_STEP), engine)
     publish()
   }
@@ -153,6 +156,7 @@ class GameViewModel(
   fun restart() {
     keepRecord()
     engine.restart()
+    lastSaveTime = 0.0
     animations.clear()
     store.savedGame = null
     isNewBest = false
@@ -201,6 +205,7 @@ class GameViewModel(
   }
 
   private fun save() {
+    lastSaveTime = engine.time
     store.savedGame = if (engine.hasProgress) engine.snapshot() else null
   }
 
@@ -213,6 +218,7 @@ class GameViewModel(
   }
 
   private companion object {
+    const val SAVE_INTERVAL = 20.0
     const val NANOS_PER_SECOND = 1_000_000_000f
 
     /** Effects jump at most this far after a long pause. */

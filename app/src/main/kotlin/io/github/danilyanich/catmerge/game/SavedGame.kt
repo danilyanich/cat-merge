@@ -14,6 +14,8 @@ data class SavedGame(
   val aimX: Float,
   val biggestTier: CatTier?,
   val cats: List<SavedCat>,
+  val warningElapsed: Float = 0f,
+  val cooldown: Float? = null,
 ) {
   companion object {
     /**
@@ -36,4 +38,5 @@ data class SavedCat(
   val origin: Cat.Origin,
   /** Seconds since the cat appeared. */
   val age: Double,
+  val hasLanded: Boolean = true,
 )

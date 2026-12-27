@@ -107,6 +107,23 @@ class GameViewModelTest {
   }
 
   @Test
+  fun activePlayCheckpointsWithoutPausing() {
+    val store = InMemoryGameStore()
+    val game = GameViewModel(GameEngine(seed = 7), RecordingSounds(), store)
+    game.play()
+    game.drop()
+    game.runFrames(19f)
+    assertNull(store.savedGame)
+    game.runFrames(2f)
+    assertEquals(Screen.Playing, game.screen)
+    assertEquals(1, store.savedGame!!.cats.size)
+    game.runFrames(20f)
+    assertTrue(store.savedGame!!.time >= 40)
+    game.restart()
+    assertNull(store.savedGame)
+  }
+
+  @Test
   fun pausingSavesThePileAndANewViewModelRestoresIt() {
     val store = InMemoryGameStore()
     val first = GameViewModel(GameEngine(GameConfig(), seed = 2), RecordingSounds(), store)

@@ -523,7 +523,8 @@ controls navigation:
   Stroke any unlocked cat or the menu cat to make it lean, smile, purr and release hearts. A tap makes it hop and meow.
   The number under each unlocked cat counts pairs of that tier that merged. Back returns home.
 - **Pause.** The pause button, the back button during play, and leaving the app all pause the game.
-  The transition from play to pause saves the game once. `GameEngine.hasProgress` determines whether to keep a save.
+  The game saves every 20 seconds of simulated play and once on pause. `GameEngine.hasProgress` determines whether to keep a save.
+  The save includes the remaining cooldown, the elapsed warning time and each cat's landing status.
 - **Leaving the app.** `GameScreen` listens for Android's `ON_PAUSE` event and then calls
   `onAppHidden`
   ([GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt),
@@ -671,7 +672,7 @@ the Mac in seconds.
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
-| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 9 | Discovery, gallery navigation, the play button, saving and restoring, records at restart and game over, sound, drops only during play |
+| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 10 | Discovery, gallery navigation, the play button, autosave and restore, records at restart and game over, sound, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 8 | The faces, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |
