@@ -382,6 +382,9 @@ The screen has four layers, from back to front:
 
 ### The cats
 
+Each tier shares its look and face geometry. Each sprite cache reuses a scratch path for faces.
+`StagePaths` keeps the yarn and guide effects for one layout.
+
 Every cat is drawn in code. The project has no image files for the cats.
 
 - `CatLook`

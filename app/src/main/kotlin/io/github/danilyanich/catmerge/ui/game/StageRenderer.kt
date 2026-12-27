@@ -24,8 +24,9 @@ internal fun DrawScope.drawStage(
   sprites: CatSprites,
   animations: CatAnimations,
   textMeasurer: TextMeasurer,
+  paths: StagePaths,
 ) {
-  engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat()) }
+  engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat(), paths.guide) }
   val alpha = engine.interpolation
   for (cat in engine.cats) {
     val face = animations.face(cat.id)
@@ -57,7 +58,7 @@ internal fun DrawScope.drawStage(
       pivotY = pivotY,
     )
   }
-  drawYarnLine(engine, layout)
+  drawYarnLine(engine, paths)
   drawEffects(animations.particles, layout, textMeasurer)
 }
 
@@ -68,16 +69,16 @@ private fun DrawScope.drawDropper(
   layout: StageLayout,
   sprites: CatSprites,
   clock: Float,
+  guide: PathEffect,
 ) {
   val x = layout.toScreenX(engine.aimX)
-  val dot = 0.12f * layout.scale
   drawLine(
     color = Ink.copy(alpha = 0.22f),
     start = Offset(x, layout.toScreenY(engine.config.dropY - tier.radius)),
     end = Offset(x, layout.toScreenY(engine.landingBottom(engine.aimX, tier.radius))),
     strokeWidth = 0.07f * layout.scale,
     cap = StrokeCap.Round,
-    pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, dot * 2)),
+    pathEffect = guide,
   )
   // The waiting cat bobs gently and blinks now and then.
   val bob = sin(clock * 2.4f) * 0.06f

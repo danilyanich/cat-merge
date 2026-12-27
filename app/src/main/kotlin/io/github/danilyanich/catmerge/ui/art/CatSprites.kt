@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -20,6 +21,7 @@ import kotlin.math.ceil
  * bubble, and the gallery each keep their own instance.
  */
 internal class CatSprites {
+  val facePath = Path()
 
   private class Entry(val radius: Float, val bitmap: ImageBitmap)
 
@@ -78,7 +80,7 @@ internal fun DrawScope.drawCat(
     } else {
       drawCatBody(tier, Offset.Zero, radius)
     }
-    drawCatFace(tier, Offset.Zero, radius, face)
+    drawCatFace(tier, Offset.Zero, radius, face, sprites?.facePath ?: Path())
   }
 }
 

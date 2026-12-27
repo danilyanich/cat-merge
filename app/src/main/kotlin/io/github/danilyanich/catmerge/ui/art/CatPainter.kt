@@ -43,8 +43,11 @@ private class CatFrame(val center: Offset, val r: Float) {
 
   fun circle(x: Float, y: Float, radius: Float) = Path().apply { addOval(Rect(p(x, y), len(radius))) }
 
-  fun oval(x: Float, y: Float, radiusX: Float, radiusY: Float) =
-    Path().apply { addOval(Rect(p(x - radiusX, y - radiusY), p(x + radiusX, y + radiusY))) }
+  fun oval(x: Float, y: Float, radiusX: Float, radiusY: Float, path: Path = Path()) =
+    path.apply {
+      rewind()
+      addOval(Rect(p(x - radiusX, y - radiusY), p(x + radiusX, y + radiusY)))
+    }
 
   /** A point at [degrees] clockwise from straight up, at [distance] from the center. */
   fun polar(degrees: Float, distance: Float): Offset {
@@ -57,6 +60,7 @@ private class CatFrame(val center: Offset, val r: Float) {
 private fun lineWidth(r: Float) = 1.6f + 0.022f * r
 
 /** Face geometry, shared by the static body layer and the changing face layer. */
+private val faces = CatTier.entries.map { FaceGeometry(it.look) }
 private class FaceGeometry(look: CatLook) {
   val scale = look.faceScale
   val eyeX = (if (look.isKitten) 0.36f else 0.34f) * scale
@@ -84,7 +88,7 @@ private class FaceGeometry(look: CatLook) {
 internal fun DrawScope.drawCatBody(tier: CatTier, center: Offset, r: Float) {
   val look = tier.look
   val frame = CatFrame(center, r)
-  val face = FaceGeometry(look)
+  val face = faces[tier.ordinal]
   val head = headPath(look, frame)
   val leftEar = earPath(look, frame, side = -1, inner = false)
   val rightEar = earPath(look, frame, side = 1, inner = false)
@@ -348,10 +352,10 @@ private fun DrawScope.drawNose(look: CatLook, frame: CatFrame, face: FaceGeometr
 // ---------------------------------------------------------------------------------------------
 
 /** Draws the eyes, the brows, and the mouth for [face]. */
-internal fun DrawScope.drawCatFace(tier: CatTier, center: Offset, r: Float, face: CatFace) {
+internal fun DrawScope.drawCatFace(tier: CatTier, center: Offset, r: Float, face: CatFace, path: Path) {
   val look = tier.look
   val frame = CatFrame(center, r)
-  val geometry = FaceGeometry(look)
+  val geometry = faces[tier.ordinal]
   val line = Stroke(width = lineWidth(r) * 1.1f, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
   for (side in listOf(-1f, 1f)) {
@@ -367,11 +371,11 @@ internal fun DrawScope.drawCatFace(tier: CatTier, center: Offset, r: Float, face
       }
       CatFace.Surprised -> drawOpenEye(look, eye, e * 1.18f, pupilScale = 0.6f, lookUp = 0f, r = r)
       CatFace.Blink,
-      CatFace.Sleepy -> drawPath(eyeArc(eye, e, bulgeDown = true), look.featureLine, style = line)
-      CatFace.Happy -> drawPath(eyeArc(eye, e, bulgeDown = false), look.featureLine, style = line)
+      CatFace.Sleepy -> drawPath(path.eyeArc(eye, e, bulgeDown = true), look.featureLine, style = line)
+      CatFace.Happy -> drawPath(path.eyeArc(eye, e, bulgeDown = false), look.featureLine, style = line)
     }
   }
-  drawMouth(look, frame, geometry, face, line)
+  drawMouth(look, frame, geometry, face, line, path)
 }
 
 private fun DrawScope.drawOpenEye(look: CatLook, center: Offset, e: Float, pupilScale: Float, lookUp: Float, r: Float) {
@@ -390,33 +394,37 @@ private fun DrawScope.drawOpenEye(look: CatLook, center: Offset, e: Float, pupil
 }
 
 /** A closed eye: bulging down for blinking and sleeping, bulging up for a happy smile. */
-private fun eyeArc(center: Offset, e: Float, bulgeDown: Boolean): Path =
-  Path().apply {
+private fun Path.eyeArc(center: Offset, e: Float, bulgeDown: Boolean): Path =
+  apply {
+    rewind()
     val edgeY = if (bulgeDown) -0.1f * e else 0.35f * e
     val controlY = if (bulgeDown) 0.9f * e else -0.75f * e
     moveTo(center.x - e, center.y + edgeY)
     quadraticTo(center.x, center.y + controlY, center.x + e, center.y + edgeY)
   }
 
-private fun DrawScope.drawMouth(look: CatLook, frame: CatFrame, geometry: FaceGeometry, face: CatFace, line: Stroke) {
+private fun DrawScope.drawMouth(look: CatLook, frame: CatFrame, geometry: FaceGeometry, face: CatFace, line: Stroke, path: Path) {
+  path.rewind()
   val s = geometry.scale
   val y = geometry.mouthY
   when (face) {
     CatFace.Happy -> {
       val mouth =
-        Path().apply {
+        path.apply {
           moveTo(frame.p(-0.15f * s, y))
           quadraticTo(frame.p(0f, y + 0.34f * s), frame.p(0.15f * s, y))
           quadraticTo(frame.p(0f, y + 0.06f * s), frame.p(-0.15f * s, y))
           close()
         }
       drawPath(mouth, MouthDark)
-      clipPath(mouth) { drawPath(frame.oval(0f, y + 0.15f * s, 0.075f * s, 0.055f * s), Tongue) }
+      clipPath(mouth) {
+        drawPath(frame.oval(0f, y + 0.15f * s, 0.075f * s, 0.055f * s, path), Tongue)
+      }
     }
-    CatFace.Surprised -> drawPath(frame.oval(0f, y + 0.09f * s, 0.065f * s, 0.085f * s), MouthDark)
+    CatFace.Surprised -> drawPath(frame.oval(0f, y + 0.09f * s, 0.065f * s, 0.085f * s, path), MouthDark)
     CatFace.Worried ->
       drawPath(
-        Path().apply {
+        path.apply {
           moveTo(frame.p(-0.14f * s, y + 0.08f * s))
           cubicTo(frame.p(-0.07f * s, y + 0.01f * s), frame.p(-0.03f * s, y + 0.01f * s), frame.p(0f, y + 0.06f * s))
           cubicTo(frame.p(0.03f * s, y + 0.11f * s), frame.p(0.07f * s, y + 0.11f * s), frame.p(0.14f * s, y + 0.04f * s))
@@ -428,7 +436,7 @@ private fun DrawScope.drawMouth(look: CatLook, frame: CatFrame, geometry: FaceGe
     CatFace.Blink,
     CatFace.Sleepy ->
       drawPath(
-        Path().apply {
+        path.apply {
           moveTo(frame.p(-0.14f * s, y + 0.03f * s))
           quadraticTo(frame.p(-0.07f * s, y + 0.1f * s), frame.p(0f, y))
           quadraticTo(frame.p(0.07f * s, y + 0.1f * s), frame.p(0.14f * s, y + 0.03f * s))

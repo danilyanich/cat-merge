@@ -163,6 +163,7 @@ internal fun GameScreenContent(
       }
     val sprites = remember { CatSprites() }
     val textMeasurer = rememberTextMeasurer()
+    val paths = remember(layout) { StagePaths(engine.config, layout) }
 
     // The room and the box never move, so this layer does not redraw with every frame.
     Canvas(Modifier.fillMaxSize()) { drawRoomAndBox(engine.config, layout) }
@@ -189,7 +190,7 @@ internal fun GameScreenContent(
       }
     ) {
       frame()
-      drawStage(engine, layout, sprites, animations, textMeasurer)
+      drawStage(engine, layout, sprites, animations, textMeasurer, paths)
     }
 
     Hud(layout, state, actions)

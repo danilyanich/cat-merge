@@ -57,8 +57,10 @@ private val NosePink = Color(0xFFE5808F)
 private val DarkLine = Color(0xFF4A3530)
 private val LightLine = Color(0xFFD9C9D0)
 
-internal val CatTier.look: CatLook
-  get() =
+private val looks = CatTier.entries.map { it.createLook() }
+internal val CatTier.look: CatLook get() = looks[ordinal]
+
+private fun CatTier.createLook(): CatLook =
     when (this) {
       CatTier.BLACK_KITTEN ->
         CatLook(

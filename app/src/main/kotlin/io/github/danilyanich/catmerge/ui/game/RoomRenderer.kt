@@ -159,17 +159,29 @@ private fun DrawScope.drawWorldLine(
  * The yarn string across the box marks the danger line. During a warning it glows and pulses, and it
  * turns red as the game over comes closer. It draws in front of the cats, so it always stays visible.
  */
-internal fun DrawScope.drawYarnLine(engine: GameState, layout: StageLayout) {
+internal class StagePaths(config: GameConfig, layout: StageLayout) {
   val scale = layout.scale
-  val lineY = engine.config.dangerLineY
+  val guide = PathEffect.dashPathEffect(floatArrayOf(0.01f, 0.12f * scale * 2))
+  private val lineY = config.dangerLineY
   val left = Offset(layout.toScreenX(0f), layout.toScreenY(lineY))
-  val right = Offset(layout.toScreenX(engine.config.boxWidth), layout.toScreenY(lineY))
+  val right = Offset(layout.toScreenX(config.boxWidth), layout.toScreenY(lineY))
   val sag = Offset((left.x + right.x) / 2, left.y + 0.3f * scale)
   val yarn = Path().apply {
     moveTo(left.x, left.y)
     quadraticTo(sag.x, sag.y, right.x, right.y)
   }
+  private val twist = Path().apply {
+    moveTo(-0.02f * scale, 0.045f * scale)
+    lineTo(0.01f * scale, -0.045f * scale)
+    lineTo(0.03f * scale, -0.045f * scale)
+    lineTo(0f, 0.045f * scale)
+    close()
+  }
+  val marks = Stroke(width = 0.09f * scale,
+    pathEffect = PathEffect.stampedPathEffect(twist, 0.11f * scale, 0f, StampedPathEffectStyle.Rotate))
+}
 
+internal fun DrawScope.drawYarnLine(engine: GameState, paths: StagePaths) = with(paths) {
   val progress = engine.warningProgress
   if (engine.isWarning) {
     val pulse = 0.5f + 0.5f * sin(engine.time.toFloat() * 14f)
@@ -183,21 +195,10 @@ internal fun DrawScope.drawYarnLine(engine: GameState, layout: StageLayout) {
   val color = lerp(Yarn, WarningRed, progress)
   drawPath(yarn, color, style = Stroke(width = 0.09f * scale, cap = StrokeCap.Round))
   // Slanted marks along the string make it look twisted, like real yarn.
-  val twist = Path().apply {
-    moveTo(-0.02f * scale, 0.045f * scale)
-    lineTo(0.01f * scale, -0.045f * scale)
-    lineTo(0.03f * scale, -0.045f * scale)
-    lineTo(0f, 0.045f * scale)
-    close()
-  }
   drawPath(
     yarn,
     lerp(YarnDark, Color(0xFF7A1020), progress).copy(alpha = 0.55f),
-    style =
-      Stroke(
-        width = 0.09f * scale,
-        pathEffect = PathEffect.stampedPathEffect(twist, 0.11f * scale, 0f, StampedPathEffectStyle.Rotate),
-      ),
+    style = marks,
   )
   for (pin in listOf(left, right)) drawCircle(YarnDark, radius = 0.1f * scale, center = pin)
 }
