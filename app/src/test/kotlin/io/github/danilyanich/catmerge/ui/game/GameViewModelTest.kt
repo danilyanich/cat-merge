@@ -155,7 +155,7 @@ class GameViewModelTest {
     engine.spawn(CatTier.BLACK_KITTEN, 4f, CatTier.BLACK_KITTEN.radius)
     engine.spawn(CatTier.BLACK_KITTEN, 4f + 2 * CatTier.BLACK_KITTEN.radius - 0.01f, CatTier.BLACK_KITTEN.radius)
 
-    viewModel.runFrames(3f)
+    viewModel.runFrames(4f)
 
     assertEquals(Screen.GameOver, viewModel.screen)
     assertEquals(10, store.bestScore)

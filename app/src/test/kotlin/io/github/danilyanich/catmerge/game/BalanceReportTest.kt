@@ -97,7 +97,7 @@ class BalanceReportTest {
   private fun report(n: Int, parallel: Boolean, config: GameConfig = GameConfig()) = buildString {
     fun Double.fmt() = String.format(Locale.ROOT, "%.2f", this)
     appendLine("# $n rounds per strategy, seeds 0 to ${n - 1}, one drop per second")
-    appendLine("Yarn ${config.dangerLineY}, warning ${config.warningSeconds}s. Means include capped rounds.")
+    appendLine("Yarn ${config.dangerLineY}, delay ${config.warningDelaySeconds}s, warning ${config.warningSeconds}s. Means include capped rounds.")
     for (bot in Bot.entries) {
       val seeds = IntStream.range(0, n)
       val rounds = (if (parallel) seeds.parallel() else seeds).mapToObj { play(bot, it, config) }.toList()

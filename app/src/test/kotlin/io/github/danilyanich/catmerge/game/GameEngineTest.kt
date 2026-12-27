@@ -146,6 +146,9 @@ class GameEngineTest {
     val engine = GameEngine(config, seed = 7)
     engine.spawn(kitten, 5f, kitten.radius) // Its top (0.84) is above the line.
 
+    engine.advance(config.warningDelaySeconds)
+    assertTrue(engine.isWarning)
+    assertEquals(0f, engine.warningProgress, 0.001f)
     engine.advance(config.warningSeconds - 0.1f)
     assertEquals(Phase.Playing, engine.phase)
     assertTrue(engine.isWarning)
@@ -169,7 +172,7 @@ class GameEngineTest {
     engine.advance(config.freshDropGraceSeconds - 0.1f)
     assertFalse(engine.isWarning)
 
-    engine.advance(0.2f)
+    engine.advance(config.warningDelaySeconds + 0.2f)
     assertTrue(engine.isWarning)
 
     engine.advance(config.warningSeconds)
@@ -177,9 +180,18 @@ class GameEngineTest {
   }
 
   @Test
+  fun aBriefCrossingStaysSilent() {
+    val engine = GameEngine(GameConfig(dangerLineY = 0.9f), seed = 9)
+    engine.spawn(kitten, 5f, 2f)
+    engine.advance(1f)
+    assertFalse(engine.isWarning)
+    assertTrue(engine.drainEvents().isEmpty())
+  }
+
+  @Test
   fun theWarningEndsWhenNoCatStaysAboveTheLine() {
     val engine = GameEngine(GameConfig(dangerLineY = 0.9f), seed = 9)
-    engine.spawn(kitten, 5f, 2f) // In the air above the line; it lands below the line.
+    engine.spawn(kitten, 5f, 6f) // In the air above the line; it lands below the line.
 
     assertTrue(engine.advanceUntil(0.5f) { engine.isWarning })
     assertTrue(engine.advanceUntil(1.5f) { !engine.isWarning })

@@ -30,7 +30,7 @@ class GameEngine(
   private var nextCatId = 1
   private var accumulator = 0f
   private var cooldown = 0f
-  private var warningElapsed = 0f
+  private var warningElapsed = 0.0
 
   /** Every cat in the box, in the order of appearance. */
   override val cats: Collection<Cat>
@@ -69,11 +69,11 @@ class GameEngine(
     get() = catsById.isNotEmpty() || score > 0
 
   override val isWarning: Boolean
-    get() = warningElapsed > 0f
+    get() = warningElapsed > 0 && warningElapsed >= config.warningDelaySeconds
 
   /** 0 without a warning, 1 at the moment of the game over. */
   override val warningProgress: Float
-    get() = (warningElapsed / config.warningSeconds).coerceIn(0f, 1f)
+    get() = ((warningElapsed - config.warningDelaySeconds) / config.warningSeconds).toFloat().coerceIn(0f, 1f)
 
   /** How far the real time is past the last physics step, from 0 to 1. Drawing uses it to interpolate. */
   override val interpolation: Float
@@ -151,7 +151,7 @@ class GameEngine(
     score = 0
     time = 0.0
     accumulator = 0f
-    warningElapsed = 0f
+    warningElapsed = 0.0
     biggestTier = null
     aimX = config.boxWidth / 2
     resetDropper()
@@ -166,7 +166,7 @@ class GameEngine(
       nextTier = nextTier,
       aimX = aimX,
       biggestTier = biggestTier,
-      warningElapsed = warningElapsed,
+      warningElapsed = warningElapsed.toFloat(),
       cooldown = cooldown.coerceAtLeast(0f),
       cats =
         catsById.values.map {
@@ -182,7 +182,7 @@ class GameEngine(
     heldTier = saved.heldTier
     nextTier = saved.nextTier
     biggestTier = saved.biggestTier
-    warningElapsed = saved.warningElapsed.coerceIn(0f, config.warningSeconds)
+    warningElapsed = saved.warningElapsed.coerceIn(0f, config.warningDelaySeconds + config.warningSeconds).toDouble()
     cooldown = saved.cooldown ?: if (saved.heldTier == null) config.dropCooldownSeconds else 0f
     for (savedCat in saved.cats) {
       val cat = Cat(nextCatId++, savedCat.tier, time - savedCat.age, savedCat.origin)
@@ -333,15 +333,16 @@ class GameEngine(
   private fun updateWarning() {
     val overLine = catsById.values.any { it.top > config.dangerLineY && !isInDropGrace(it) }
     if (overLine) {
-      if (warningElapsed == 0f) events += GameEvent.WarningStarted
+      val wasVisible = isWarning
       warningElapsed += config.stepSeconds
-      if (warningElapsed >= config.warningSeconds) {
+      if (!wasVisible && isWarning) events += GameEvent.WarningStarted
+      if (warningElapsed >= config.warningDelaySeconds.toDouble() + config.warningSeconds) {
         phase = Phase.GameOver
         events += GameEvent.GameOver(score)
       }
-    } else if (warningElapsed > 0f) {
-      warningElapsed = 0f
-      events += GameEvent.WarningEnded
+    } else {
+      if (isWarning) events += GameEvent.WarningEnded
+      warningElapsed = 0.0
     }
   }
 

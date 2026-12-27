@@ -10,8 +10,8 @@ data class GameConfig(
   val boxWidth: Float = 10f,
   /** Height of the box rim above the floor. */
   val boxHeight: Float = 12.5f,
-  /** Height of the yarn line. A cat whose top stays above it for [warningSeconds] ends the game. */
-  val dangerLineY: Float = 11f,
+  /** Height of the yarn line. */
+  val dangerLineY: Float = 11.5f,
   /** Height of the center of the cat in the dropper, above the rim. */
   val dropY: Float = 13.8f,
   /** Stronger than real gravity, because a 10-unit box should feel like a small cardboard box. */
@@ -22,8 +22,9 @@ data class GameConfig(
   val dropCooldownSeconds: Float = 0.5f,
   /** A freshly dropped cat does not count for the yarn line during this time. */
   val freshDropGraceSeconds: Float = 1f,
-  /** How long a cat may stay above the yarn line before the game ends. */
-  val warningSeconds: Float = 2f,
+  /** A brief crossing does not trigger a visible or audible warning. */
+  val warningDelaySeconds: Float = 0.4f,
+  val warningSeconds: Float = 3f,
   /** Relative chances of the five spawnable cats, from the smallest up. */
   val spawnWeights: List<Int> = listOf(30, 25, 20, 15, 10),
   /** 1/180 s divides both a 90 Hz frame (2 steps) and a 60 Hz frame (3 steps) evenly. */
@@ -47,6 +48,7 @@ data class GameConfig(
   val restingSpeed: Float = 0.05f,
 ) {
   init {
+    require(warningDelaySeconds >= 0f && warningSeconds > 0f)
     require(dropJitter >= 0f && dropJitter.isFinite())
     require(spawnWeights.size == CatTier.SPAWNABLE.size) { "One spawn weight per spawnable cat" }
     require(spawnWeights.all { it >= 0 } && spawnWeights.sum() > 0) { "Spawn weights must be positive" }

@@ -29,7 +29,8 @@ of the next level. Every merge earns points. The game has 11 levels, and the dro
 only the 5 smallest cats.
 
 A yarn string crosses the box near the top and marks the danger line. If a cat stays above the
-yarn line for 2 seconds, then the game ends.
+yarn line for 0.4 seconds after any drop grace, a 3-second warning starts. If the pile
+stays too high for the whole warning, the game ends.
 
 | Level | Cat | Code name | Radius (units) | Points for a merge into it | Chance in the dropper |
 |---|---|---|---|---|---|
@@ -311,8 +312,8 @@ for a moment instead of catching up
 **The warning.** In every step, `updateWarning`
 ([GameEngine.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt))
 looks for a cat whose top is above `dangerLineY`. Freshly dropped cats do not count during their
-first second. If such a cat exists, then the warning time grows. If the warning time reaches
-2 seconds, then the phase becomes `GameOver`. If no cat is above the line anymore, then the warning
+first second. The first 0.4 seconds above the line are silent. Then the warning lasts
+3 seconds before the phase becomes `GameOver`. If no cat is above the line anymore, then the warning
 time goes back to zero at once.
 
 **Rest.** If a cat moves slower than 0.05 units per second, then `syncCats` records when its rest
@@ -672,7 +673,7 @@ the Mac in seconds.
 | `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
 | [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 5 | Petting, event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
-| [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 16 | Drops, landings, the tower fix, the aim limits, merges, chains, lions, the warning, the grace time, the fixed steps, the guide line, the restart, the same result for the same seed |
+| [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 17 | Drops, landings, the tower fix, aim limits, merges, chains, lions, warning delay and grace, fixed steps, guide, restart, seeds |
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
@@ -792,8 +793,8 @@ serial and parallel runs agree and skips the full report.
 
 | Wish | Value | Place |
 |---|---|---|
-| A gentler game over | `warningSeconds` (now 2), up to 3 | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
-| More room above the pile | `dangerLineY` (now 11), up to about 11.5; the rim is at 12.5 | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
+| A gentler game over | `warningSeconds` (3) and `warningDelaySeconds` (0.4) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
+| More room above the pile | `dangerLineY` (11.5); the rim is at 12.5 | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | Easier merges | More weight for small cats in `spawnWeights` (now 30, 25, 20, 15, 10) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | A faster pace | Lower `dropCooldownSeconds` (now 0.5) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | Floatier falls | Lower `gravity` (now 40) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
