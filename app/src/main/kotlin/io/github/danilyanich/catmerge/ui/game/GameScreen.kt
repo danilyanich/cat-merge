@@ -98,7 +98,8 @@ fun GameScreen(viewModel: GameViewModel) {
         biggestTier = viewModel.biggestTier,
         soundOn = viewModel.soundOn,
         isNewBest = viewModel.isNewBest,
-        hasProgress = viewModel.hasProgress,
+         hasProgress = viewModel.hasProgress,
+         crownPop = viewModel.crownPop,
       ),
     actions =
       GameActions(
@@ -123,6 +124,7 @@ internal data class HudState(
   val soundOn: Boolean,
   val isNewBest: Boolean,
   val hasProgress: Boolean,
+  val crownPop: Int = 0,
 )
 
 internal class GameActions(
@@ -234,7 +236,7 @@ private fun Hud(layout: StageLayout, state: HudState, actions: GameActions) {
       val (left, right) = layout.hudAreas
       Column(Modifier.place(left), horizontalAlignment = Alignment.CenterHorizontally) {
         ScoreText(state.score)
-        BestScore(best, size = 40.dp)
+        BestScore(best, size = 40.dp, pop = state.crownPop)
       }
       Box(Modifier.place(right)) {
         NextBubble(state.nextTier, Modifier.align(Alignment.TopCenter))
@@ -245,7 +247,7 @@ private fun Hud(layout: StageLayout, state: HudState, actions: GameActions) {
       Row(Modifier.place(layout.hudAreas.single()), verticalAlignment = Alignment.CenterVertically) {
         Column {
           ScoreText(state.score)
-          BestScore(best, size = 40.dp)
+          BestScore(best, size = 40.dp, pop = state.crownPop)
         }
         Spacer(Modifier.weight(1f))
         NextBubble(state.nextTier)

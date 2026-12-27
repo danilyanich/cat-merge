@@ -20,6 +20,7 @@ internal enum class SynthSound(val fileName: String) {
   Land("land"),
   /** A bubble pop at every merge. */
   Pop("pop"),
+  Twinkle("twinkle"),
   /** A rising fanfare for a lion. */
   Chime("chime"),
   /** Two falling notes when a cat stays above the yarn line. */
@@ -42,6 +43,7 @@ internal object SoundSynth {
       SynthSound.Drop -> toPcm(sweep(0.08, from = 900.0, to = 450.0, decay = 0.022), peak = 0.55)
       SynthSound.Land -> toPcm(thump(), peak = 0.75)
       SynthSound.Pop -> toPcm(pop(), peak = 0.8)
+      SynthSound.Twinkle -> toPcm(melody(listOf(659.25, 987.77), spacing = 0.095, decay = 0.13, length = 0.52), peak = 0.65)
       SynthSound.Chime -> toPcm(melody(listOf(C5, E5, G5, C6), spacing = 0.12, decay = 0.35, length = 1.1), peak = 0.8)
       SynthSound.UhOh -> toPcm(melody(listOf(E5, C5), spacing = 0.2, decay = 0.18, length = 0.6), peak = 0.5)
       SynthSound.Lullaby -> toPcm(melody(listOf(G4, E4, C4), spacing = 0.32, decay = 0.6, length = 1.7), peak = 0.7)

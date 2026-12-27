@@ -20,6 +20,9 @@ class GameViewModelTest {
     override var muted = false
     val events = mutableListOf<GameEvent>()
     var newBest = 0
+    var twinkles = 0
+    override fun onRecordCrossed() { twinkles++ }
+    override fun resetChain() = Unit
     val discoveries = mutableListOf<CatTier>()
     override fun onDiscovery(tier: CatTier) {
       discoveries += tier
@@ -169,6 +172,27 @@ class GameViewModelTest {
     assertEquals(Screen.Playing, viewModel.screen)
     assertTrue(viewModel.state.cats.isEmpty())
     assertEquals(1, viewModel.collection.counts[CatTier.BLACK_KITTEN])
+  }
+
+  @Test
+  fun passingARecordTwinklesOnceEvenAcrossRestore() {
+    val store = InMemoryGameStore().apply { bestScore = 5 }
+    val sounds = RecordingSounds()
+    val engine = GameEngine(seed = 6)
+    val game = GameViewModel(engine, sounds, store)
+    game.play()
+    for (x in listOf(2f, 7f)) {
+      engine.spawn(CatTier.BLACK_KITTEN, x, 0.42f)
+      engine.spawn(CatTier.BLACK_KITTEN, x + 0.83f, 0.42f)
+      game.runFrames(1f)
+    }
+    assertEquals(1, game.crownPop)
+    game.pause()
+    val restored = GameViewModel(GameEngine(seed = 2), sounds, store)
+    restored.play()
+    restored.runFrames(1f)
+    assertEquals(1, sounds.twinkles)
+    assertEquals(0, restored.crownPop)
   }
 
   @Test

@@ -1,6 +1,7 @@
 package io.github.danilyanich.catmerge.ui.game
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -152,9 +153,21 @@ internal fun ScoreNumber(score: Int, size: TextUnit, best: Boolean = false) {
 
 /** A crown with the best score next to it. */
 @Composable
-internal fun BestScore(bestScore: Int, size: Dp, modifier: Modifier = Modifier) {
+internal fun BestScore(bestScore: Int, size: Dp, modifier: Modifier = Modifier, pop: Int = 0) {
+  val scale = remember { Animatable(1f) }
+  var previous by remember { mutableStateOf(pop) }
+  LaunchedEffect(pop) {
+    if (previous != pop) {
+      previous = pop
+      scale.animateTo(1.45f, tween(120))
+      scale.animateTo(1f, tween(240))
+    }
+  }
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(size * 0.2f)) {
-    GameIconView(GameIcon.Crown, CrownGold, Modifier.size(size))
+    GameIconView(GameIcon.Crown, CrownGold, Modifier.size(size).graphicsLayer {
+      scaleX = scale.value
+      scaleY = scale.value
+    })
     ScoreNumber(bestScore, (size.value * 0.8f).sp, best = true)
   }
 }

@@ -13,9 +13,11 @@ class SoundDirectorTest {
   @get:Rule val temp = TemporaryFolder()
   private var now = 0L
   private val cues = mutableListOf<String>()
+  private val rates = mutableListOf<Float>()
   private val output = object : SoundOutput {
     override fun play(sound: SynthSound, volume: Float, rate: Float) {
       cues += sound.name
+      if (sound == SynthSound.Pop) rates += rate
     }
 
     override fun meow(volume: Float, rate: Float) {
@@ -40,6 +42,18 @@ class SoundDirectorTest {
     director.onPet(CatTier.LION)
     director.onPoke(CatTier.LION)
     assertEquals(listOf("Purr", "Purr", "Meow"), cues)
+  }
+
+  @Test
+  fun consecutivePopsRiseUntilAnOctaveThenReset() {
+    repeat(7) {
+      director.onEvent(merge)
+      now += 599
+    }
+    now++
+    director.onEvent(merge)
+    assertTrue(rates.take(6).zipWithNext().all { (a, b) -> b > a })
+    assertEquals(listOf(2f, 2f, 1f), rates.takeLast(3))
   }
 
   @Test

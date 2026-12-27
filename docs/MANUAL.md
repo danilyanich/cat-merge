@@ -148,7 +148,7 @@ A good reading order:
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
 4. `SoundPlayer` creates the SoundPool and loads the 2 meows. Then it loads the 7 synthesized
-   sounds. On the very first start, it renders these sounds into WAV files in the cache before it
+   sounds and the record twinkle. On the very first start, it renders these sounds into WAV files in the cache before it
    loads them.
 
    Code: [SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt)
@@ -464,7 +464,7 @@ The game has two kinds of sound:
 
 - **Synthesized sounds.** `SoundSynth`
   ([SoundSynth.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundSynth.kt))
-  computes 7 sounds with plain math: rising and falling sine tones, filtered noise, and bell tones.
+  computes 8 effects with plain math: rising and falling sine tones, filtered noise, and bell tones.
   No recordings are involved.
 - **Recorded meows.** Two meows live in [`app/src/main/res/raw/`](../app/src/main/res/raw/). Both
   recordings are public domain (CC0) and come from Wikimedia Commons.
@@ -476,6 +476,7 @@ The game has two kinds of sound:
 | Drop | A "plip" that falls from 900 to 450 Hz in 0.08 s | A cat is dropped |
 | Land | A low thump from 150 to 70 Hz with a puff of noise and a short 1.1 kHz knock | A dropped cat first lands |
 | Pop | A bubble pop that rises from 380 to 1100 Hz | Any merge |
+| Twinkle | Two short bell tones and a crown pop | The player passes an existing record during play |
 | Chime | The notes C5, E5, G5, C6 | A discovery, a lion, a lion pair, or a new best score |
 | UhOh | The notes E5, C5 | A warning starts |
 | Lullaby | The notes G4, E4, C4 | The game is over |
@@ -487,7 +488,8 @@ these files. Each install or update replaces the previous sound folder. If the c
 
 **Playback.** `SoundPlayer`
 ([SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt))
-loads all 9 sounds into an Android `SoundPool` with 8 streams. `SoundDirector.onEvent`
+loads all 10 effects into an Android `SoundPool` with 8 streams. Pops less than 600 ms apart
+rise along a pentatonic scale up to one octave. `SoundDirector.onEvent`
 ([SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt))
 picks the sound, the volume, and the playback speed for each event.
 

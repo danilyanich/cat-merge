@@ -14,6 +14,16 @@ internal interface SoundOutput {
 internal class SoundDirector(private val output: SoundOutput, private val nowMillis: () -> Long) : GameSounds {
   private var lastMeow: Long? = null
   private var lastPurr: Long? = null
+  private var lastPop: Long? = null
+  private var chain = 0
+
+  override fun resetChain() {
+    lastPop = null
+  }
+
+  override fun onRecordCrossed() {
+    if (!muted) play(SynthSound.Twinkle, volume = 0.55f)
+  }
 
   override var muted: Boolean = false
 
@@ -24,7 +34,10 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
       is GameEvent.Landed ->
         play(SynthSound.Land, volume = (event.speed / 18f).coerceIn(0.15f, 0.7f), rate = thumpRate(event.tier))
       is GameEvent.Merged -> {
-        play(SynthSound.Pop, volume = 0.6f, rate = 1.25f - 0.04f * event.tier.level)
+        val now = nowMillis()
+        chain = if (lastPop?.let { now - it < 600 } == true) (chain + 1).coerceAtMost(POP_RATES.lastIndex) else 0
+        lastPop = now
+        play(SynthSound.Pop, volume = 0.6f, rate = POP_RATES[chain])
         meow(event.tier)
         if (event.tier == CatTier.LION) play(SynthSound.Chime, volume = 0.8f)
       }
@@ -76,6 +89,8 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
   }
 
   private companion object {
+    // Major pentatonic intervals, up to SoundPool's octave limit.
+    val POP_RATES = floatArrayOf(1f, 1.12246f, 1.25992f, 1.49831f, 1.68179f, 2f)
     const val MEOW_GAP_MILLIS = 150L
     const val MEOW_VOLUME = 0.85f
   }

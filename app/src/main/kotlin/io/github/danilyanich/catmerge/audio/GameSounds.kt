@@ -13,6 +13,8 @@ interface GameSounds {
 
   /** The game just ended with a new best score. */
   fun onNewBest()
+  fun onRecordCrossed()
+  fun resetChain()
 
   fun onPet(tier: CatTier)
   fun onDiscovery(tier: CatTier)

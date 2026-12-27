@@ -61,6 +61,9 @@ class GameViewModel(
   var isNewBest by mutableStateOf(false)
     private set
 
+  var crownPop by mutableIntStateOf(0)
+    private set
+
   /** Whether the box holds anything worth a restart. */
   var hasProgress by mutableStateOf(false)
     private set
@@ -88,7 +91,13 @@ class GameViewModel(
   fun onFrame(frameTimeNanos: Long) {
     val seconds = if (lastFrameNanos == 0L) 0f else (frameTimeNanos - lastFrameNanos) / NANOS_PER_SECOND
     lastFrameNanos = frameTimeNanos
-    if (screen == Screen.Playing && seconds > 0f) engine.update(seconds)
+    if (screen == Screen.Playing && seconds > 0f) {
+      engine.update(seconds)
+      if (bestScore > 0 && score <= bestScore && engine.score > bestScore && !engine.isGameOver) {
+        crownPop++
+        sounds.onRecordCrossed()
+      }
+    }
     handleEvents()
     if (screen == Screen.Playing && engine.time - lastSaveTime >= SAVE_INTERVAL) save()
     animations.update(seconds.coerceIn(0f, MAX_EFFECT_STEP), engine)
@@ -155,6 +164,7 @@ class GameViewModel(
 
   fun restart() {
     keepRecord()
+    sounds.resetChain()
     engine.restart()
     lastSaveTime = 0.0
     animations.clear()
