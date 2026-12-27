@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,11 +70,13 @@ import kotlin.time.TimeSource
 internal fun PauseOverlay(
   bestScore: Int,
   soundOn: Boolean,
+  musicOn: Boolean,
   canRestart: Boolean,
   onPlay: () -> Unit,
   onHome: () -> Unit,
   onRestart: () -> Unit,
   onToggleSound: () -> Unit,
+  onToggleMusic: () -> Unit,
 ) {
   Scrim {
     Card {
@@ -82,6 +85,7 @@ internal fun PauseOverlay(
       Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundIconButton(GameIcon.Home, onHome, 88.dp, Cardboard, Color.White)
         if (canRestart) ConfirmRestartButton(onRestart)
+        MusicButton(musicOn, onToggleMusic, 88.dp)
         RoundIconButton(
           icon = if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
           onClick = onToggleSound,
@@ -92,6 +96,12 @@ internal fun PauseOverlay(
       }
     }
   }
+}
+
+@Composable
+internal fun MusicButton(on: Boolean, toggle: () -> Unit, size: Dp) {
+  RoundIconButton(if (on) GameIcon.MusicOn else GameIcon.MusicOff, toggle, size,
+    if (on) Color(0xFF9276B6) else Color(0xFF756D79), Color.White)
 }
 
 /**
@@ -155,7 +165,7 @@ internal fun ScoreNumber(score: Int, size: TextUnit, best: Boolean = false) {
 @Composable
 internal fun BestScore(bestScore: Int, size: Dp, modifier: Modifier = Modifier, pop: Int = 0) {
   val scale = remember { Animatable(1f) }
-  var previous by remember { mutableStateOf(pop) }
+  var previous by remember { mutableIntStateOf(pop) }
   LaunchedEffect(pop) {
     if (previous != pop) {
       previous = pop

@@ -1,6 +1,7 @@
 package io.github.danilyanich.catmerge.ui.game
 
 import io.github.danilyanich.catmerge.audio.GameSounds
+import io.github.danilyanich.catmerge.audio.MusicMode
 import io.github.danilyanich.catmerge.data.InMemoryGameStore
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameConfig
@@ -18,6 +19,8 @@ class GameViewModelTest {
 
   private class RecordingSounds : GameSounds {
     override var muted = false
+    var mode = MusicMode.Off
+    override fun music(mode: MusicMode) { this.mode = mode }
     val events = mutableListOf<GameEvent>()
     var newBest = 0
     var twinkles = 0
@@ -226,6 +229,25 @@ class GameViewModelTest {
     assertTrue(viewModel.state.cats.isEmpty())
     assertEquals(0, viewModel.score)
     assertFalse(viewModel.hasProgress)
+  }
+
+  @Test
+  fun musicHasItsOwnSwitchAndPausesWhenHidden() {
+    val store = InMemoryGameStore()
+    val sounds = RecordingSounds()
+    val game = GameViewModel(GameEngine(seed = 7), sounds, store)
+    game.onAppVisible()
+    game.toggleSound()
+    assertEquals(MusicMode.Calm, sounds.mode)
+    game.onAppHidden()
+    assertEquals(MusicMode.Off, sounds.mode)
+    game.onAppVisible()
+    assertEquals(MusicMode.Calm, sounds.mode)
+    game.toggleMusic()
+    game.toggleSound()
+    assertFalse(sounds.muted)
+    assertEquals(MusicMode.Off, sounds.mode)
+    assertFalse(GameViewModel(GameEngine(seed = 8), sounds, store).musicOn)
   }
 
   @Test

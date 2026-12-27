@@ -6,8 +6,9 @@ import kotlin.math.pow
 
 /** Plays a sound for game events. The game screen talks only to this interface. */
 interface GameSounds {
-  /** While true, nothing plays. */
+  /** While true, effects are muted. Music has its own switch. */
   var muted: Boolean
+  fun music(mode: MusicMode)
 
   fun onEvent(event: GameEvent)
 

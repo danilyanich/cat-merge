@@ -26,6 +26,8 @@ internal enum class GameIcon {
   Check,
   SoundOn,
   SoundOff,
+  MusicOn,
+  MusicOff,
   Crown,
 }
 
@@ -47,6 +49,19 @@ internal fun GameIconView(icon: GameIcon, tint: Color, modifier: Modifier = Modi
 private fun DrawScope.drawIcon(icon: GameIcon, tint: Color) {
   val line = Stroke(width = 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
   when (icon) {
+    GameIcon.MusicOn, GameIcon.MusicOff -> {
+      drawCircle(tint, 0.145f, Offset(0.25f, 0.76f))
+      drawCircle(tint, 0.145f, Offset(0.72f, 0.65f))
+      drawPath(Path().apply {
+        moveTo(0.34f, 0.76f)
+        lineTo(0.34f, 0.23f)
+        lineTo(0.81f, 0.12f)
+        lineTo(0.81f, 0.65f)
+      }, tint, style = line)
+      if (icon == GameIcon.MusicOff) {
+        drawLine(tint, Offset(0.1f, 0.12f), Offset(0.9f, 0.9f), line.width, StrokeCap.Round)
+      }
+    }
     GameIcon.Back -> {
       drawLine(tint, Offset(0.14f, 0.5f), Offset(0.9f, 0.5f), line.width, StrokeCap.Round)
       for (y in listOf(0.16f, 0.84f)) {

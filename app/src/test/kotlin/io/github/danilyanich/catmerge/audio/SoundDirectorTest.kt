@@ -15,6 +15,7 @@ class SoundDirectorTest {
   private val cues = mutableListOf<String>()
   private val rates = mutableListOf<Float>()
   private val output = object : SoundOutput {
+    override fun music(mode: MusicMode) = Unit
     override fun play(sound: SynthSound, volume: Float, rate: Float) {
       cues += sound.name
       if (sound == SynthSound.Pop) rates += rate

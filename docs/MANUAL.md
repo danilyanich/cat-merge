@@ -73,7 +73,7 @@ MainActivity                      Android entry point, full screen
         ├── GameEngine            rules: aim, drop, merge, score, warning
         │   └── JBox2dPhysics → JBox2D world (circles in a box)
         ├── CatAnimations               particles and landing squashes
-        ├── SoundDirector           Android SoundPool: 7 synthesized sounds, 2 meows
+        ├── SoundDirector         SoundPool: 8 synthesized effects, 2 meows; AudioTrack: music
         └── PreferencesGameStore  SharedPreferences with JSON
 ```
 
@@ -147,9 +147,8 @@ A good reading order:
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
-4. `SoundPlayer` creates the SoundPool and loads the 2 meows. Then it loads the 7 synthesized
-   sounds and the record twinkle. On the very first start, it renders these sounds into WAV files in the cache before it
-   loads them.
+4. `SoundPlayer` creates the SoundPool and loads the 2 meows. A background worker prepares
+   the 8 synthesized effects and their WAV cache. Another worker streams the music.
 
    Code: [SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt)
 
@@ -505,7 +504,14 @@ picks the sound, the volume, and the playback speed for each event.
 **Volume.** The tablet's volume buttons change the media volume, and the game plays on the media
 volume
 ([MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)).
-The sound button on the pause card mutes all sounds, and the game remembers this setting.
+The speaker button controls the effects. The note button controls the music. Both buttons
+appear on the menu and pause card. The game remembers both settings. An existing installation
+starts with music off if the player previously muted the game.
+
+**Music.** `MusicSynth` renders an original 20-second, eight-bar music-box loop at 22,050 Hz.
+Bell releases wrap across the loop boundary. `SoundCache` keeps the PCM alongside the effects.
+`MusicMixer` fades the sound. `MusicPlayer` owns a streaming Android `AudioTrack` on a worker.
+The music stops when the app leaves the foreground and resumes when the app returns.
 
 **Tests** use `RecordingSounds` and `InMemoryGameStore`. Previews draw the screen directly.
 
@@ -559,7 +565,8 @@ keeps these values in a SharedPreferences file named `cat_merge`:
 | Key | Type | Content |
 |---|---|---|
 | `best_score` | Int | The best score |
-| `sound_on` | Boolean | The sound setting |
+| `sound_on` | Boolean | The effects setting |
+| `music_on` | Boolean | The independent music setting |
 | `saved_game` | String | The running game as JSON |
 | `cat_counts` | JSON | Lifetime merges per unlocked tier. A missing tier is locked. |
 | `new_cats` | Boolean | The player has discovered a cat since the last gallery visit. |
@@ -673,14 +680,15 @@ the Mac in seconds.
 | `DropInputTest` | 3 | Stage bounds, resting fingers, cancellation |
 | `PettingTest` | 2 | Taps, strokes, hearts and release |
 | `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
-| [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 5 | Petting, event cues, meow timing, muting, and cache replacement |
+| `MusicTest` | 2 | Cache, loop seam, headroom, fades and wrap |
+| [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 6 | Petting, chains, event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
 | [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 17 | Drops, landings, the tower fix, aim limits, merges, chains, lions, warning delay and grace, fixed steps, guide, restart, seeds |
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
-| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 10 | Discovery, gallery navigation, the play button, autosave and restore, records at restart and game over, sound, drops only during play |
+| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 12 | Discovery, navigation, autosave and restore, records, sound, music, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 9 | The faces, blink deadlines, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |

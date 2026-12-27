@@ -16,6 +16,7 @@ import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.gallery.CatPortrait
 import io.github.danilyanich.catmerge.ui.game.BestScore
 import io.github.danilyanich.catmerge.ui.game.GameIcon
+import io.github.danilyanich.catmerge.ui.game.MusicButton
 import io.github.danilyanich.catmerge.ui.game.RoundIconButton
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
@@ -40,6 +41,8 @@ internal fun MenuScreen(
   best: Int,
   unseen: Boolean,
   soundOn: Boolean,
+  musicOn: Boolean,
+  onToggleMusic: () -> Unit,
   onPlay: () -> Unit,
   onToggleSound: () -> Unit,
   onGallery: () -> Unit,
@@ -78,6 +81,7 @@ internal fun MenuScreen(
               )
             }
           }
+          MusicButton(musicOn, onToggleMusic, side * 0.12f)
           RoundIconButton(
             if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
             onToggleSound, side * 0.12f, Cardboard, Color.White,
@@ -102,4 +106,4 @@ internal fun MenuScreen(
 @Preview(widthDp = 1280, heightDp = 800)
 @Preview(widthDp = 800, heightDp = 1280)
 @Composable
-internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, true, {}, {}, {}, {}, {})
+internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, true, true, {}, {}, {}, {}, {}, {})

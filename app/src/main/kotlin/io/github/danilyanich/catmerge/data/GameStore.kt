@@ -15,6 +15,7 @@ interface GameStore {
   var collection: CatCollection
   var bestScore: Int
   var soundOn: Boolean
+  var musicOn: Boolean
   /** The running game, or null when there is nothing to continue. */
   var savedGame: SavedGame?
 }
@@ -41,6 +42,10 @@ class PreferencesGameStore(context: Context) : GameStore {
   override var soundOn: Boolean
     get() = preferences.getBoolean(KEY_SOUND_ON, true)
     set(value) = preferences.edit { putBoolean(KEY_SOUND_ON, value) }
+
+  override var musicOn: Boolean
+    get() = preferences.getBoolean("music_on", soundOn)
+    set(value) = preferences.edit { putBoolean("music_on", value) }
 
   override var savedGame: SavedGame?
     get() = preferences.getString(KEY_SAVED_GAME, null)?.let(::decodeSavedGame)

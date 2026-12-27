@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import io.github.danilyanich.catmerge.audio.GameSounds
+import io.github.danilyanich.catmerge.audio.MusicMode
 import io.github.danilyanich.catmerge.data.GameStore
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEngine
@@ -56,6 +57,9 @@ class GameViewModel(
 
   var soundOn by mutableStateOf(store.soundOn)
     private set
+  var musicOn by mutableStateOf(store.musicOn)
+    private set
+  private var visible = false
 
   /** Whether the last game beat the best score. */
   var isNewBest by mutableStateOf(false)
@@ -158,8 +162,25 @@ class GameViewModel(
 
   /** The app went to the background: pause, save, and make sure the next frame does not jump. */
   fun onAppHidden() {
+    visible = false
+    updateMusic()
     pause()
     lastFrameNanos = 0L
+  }
+
+  fun onAppVisible() {
+    visible = true
+    updateMusic()
+  }
+
+  fun toggleMusic() {
+    musicOn = !musicOn
+    store.musicOn = musicOn
+    updateMusic()
+  }
+
+  private fun updateMusic() {
+    sounds.music(if (visible && musicOn) MusicMode.Calm else MusicMode.Off)
   }
 
   fun restart() {
@@ -176,6 +197,8 @@ class GameViewModel(
   }
 
   fun toggleSound() {
+    // Keep an older install's initial music setting independent from now on.
+    store.musicOn = musicOn
     soundOn = !soundOn
     store.soundOn = soundOn
     sounds.muted = !soundOn

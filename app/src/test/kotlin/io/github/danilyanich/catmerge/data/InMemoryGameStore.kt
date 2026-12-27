@@ -8,5 +8,6 @@ class InMemoryGameStore : GameStore {
   override var collection = CatCollection()
   override var bestScore: Int = 0
   override var soundOn: Boolean = true
+  override var musicOn: Boolean = true
   override var savedGame: SavedGame? = null
 }

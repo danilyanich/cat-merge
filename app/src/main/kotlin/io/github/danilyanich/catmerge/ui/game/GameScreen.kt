@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 fun GameScreen(viewModel: GameViewModel) {
   // Leaving the app pauses and saves the game.
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onAppHidden() }
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAppVisible() }
   // During play, the back button pauses instead of leaving the app.
   BackHandler(enabled = viewModel.screen != Screen.Menu) {
     if (viewModel.screen == Screen.Playing) viewModel.pause() else viewModel.home()
@@ -71,6 +72,8 @@ fun GameScreen(viewModel: GameViewModel) {
       best = maxOf(viewModel.bestScore, viewModel.score),
       unseen = viewModel.collection.unseen,
       soundOn = viewModel.soundOn,
+      musicOn = viewModel.musicOn,
+      onToggleMusic = viewModel::toggleMusic,
       onPlay = viewModel::play,
       onGallery = viewModel::openGallery,
       onPet = viewModel::pet,
@@ -98,8 +101,9 @@ fun GameScreen(viewModel: GameViewModel) {
         biggestTier = viewModel.biggestTier,
         soundOn = viewModel.soundOn,
         isNewBest = viewModel.isNewBest,
-         hasProgress = viewModel.hasProgress,
-         crownPop = viewModel.crownPop,
+        hasProgress = viewModel.hasProgress,
+        crownPop = viewModel.crownPop,
+        musicOn = viewModel.musicOn,
       ),
     actions =
       GameActions(
@@ -110,6 +114,7 @@ fun GameScreen(viewModel: GameViewModel) {
         onPause = viewModel::pause,
         onRestart = viewModel::restart,
         onToggleSound = viewModel::toggleSound,
+        onToggleMusic = viewModel::toggleMusic,
       ),
   )
 }
@@ -125,6 +130,7 @@ internal data class HudState(
   val isNewBest: Boolean,
   val hasProgress: Boolean,
   val crownPop: Int = 0,
+  val musicOn: Boolean = true,
 )
 
 internal class GameActions(
@@ -135,6 +141,7 @@ internal class GameActions(
   val onPause: () -> Unit = {},
   val onRestart: () -> Unit = {},
   val onToggleSound: () -> Unit = {},
+  val onToggleMusic: () -> Unit = {},
 )
 
 /**
@@ -207,6 +214,8 @@ internal fun GameScreenContent(
           // Like the HUD: a running game that beats the record already counts.
           bestScore = maxOf(state.bestScore, state.score),
           soundOn = state.soundOn,
+          musicOn = state.musicOn,
+          onToggleMusic = actions.onToggleMusic,
           canRestart = state.hasProgress,
           onPlay = actions.onPlay,
           onHome = actions.onHome,

@@ -5,6 +5,7 @@ import io.github.danilyanich.catmerge.game.GameEvent
 import kotlin.random.Random
 
 internal interface SoundOutput {
+  fun music(mode: MusicMode)
   fun play(sound: SynthSound, volume: Float, rate: Float)
   fun meow(volume: Float, rate: Float)
   fun release()
@@ -26,6 +27,7 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
   }
 
   override var muted: Boolean = false
+  override fun music(mode: MusicMode) = output.music(mode)
 
   override fun onEvent(event: GameEvent) {
     if (muted) return
