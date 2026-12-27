@@ -232,6 +232,31 @@ class GameViewModelTest {
   }
 
   @Test
+  fun musicTracksWarningPauseGameOverAndReplay() {
+    val sounds = RecordingSounds()
+    val engine = GameEngine(GameConfig(dangerLineY = 0.5f), seed = 12)
+    val game = GameViewModel(engine, sounds, InMemoryGameStore())
+    game.onAppVisible()
+    game.play()
+    assertEquals(MusicMode.Play, sounds.mode)
+    engine.spawn(CatTier.BLACK_KITTEN, 4f, 0.42f)
+    game.runFrames(0.6f)
+    assertEquals(MusicMode.Warning, sounds.mode)
+    game.pause()
+    assertEquals(MusicMode.Calm, sounds.mode)
+    game.play()
+    assertEquals(MusicMode.Warning, sounds.mode)
+    game.runFrames(3f)
+    assertEquals(MusicMode.Off, sounds.mode)
+    game.home()
+    game.openGallery()
+    assertEquals(MusicMode.Calm, sounds.mode)
+    game.home()
+    game.play()
+    assertEquals(MusicMode.Play, sounds.mode)
+  }
+
+  @Test
   fun musicHasItsOwnSwitchAndPausesWhenHidden() {
     val store = InMemoryGameStore()
     val sounds = RecordingSounds()

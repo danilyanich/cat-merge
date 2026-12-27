@@ -114,6 +114,8 @@ class GameViewModel(
       val previous = collection
       collection = previous.record(event)
       animations.onEvent(event, engine)
+      if (event == GameEvent.WarningStarted || event == GameEvent.WarningEnded) updateMusic()
+      if (event is GameEvent.GameOver) sounds.music(MusicMode.Off)
       sounds.onEvent(event)
       if (collection.counts.size > previous.counts.size) {
         when (event) {
@@ -136,12 +138,14 @@ class GameViewModel(
     if (screen != Screen.Paused && screen != Screen.Menu) return
     if (engine.isGameOver) return restart()
     screen = Screen.Playing
+    updateMusic()
     lastFrameNanos = 0L
   }
 
   fun home() {
     pause()
     screen = Screen.Menu
+    updateMusic()
     lastFrameNanos = 0L
   }
 
@@ -157,6 +161,7 @@ class GameViewModel(
   fun pause() {
     if (screen != Screen.Playing) return
     screen = Screen.Paused
+    updateMusic()
     save()
   }
 
@@ -180,7 +185,13 @@ class GameViewModel(
   }
 
   private fun updateMusic() {
-    sounds.music(if (visible && musicOn) MusicMode.Calm else MusicMode.Off)
+    val mode = when {
+      !visible || !musicOn || screen == Screen.GameOver -> MusicMode.Off
+      screen != Screen.Playing -> MusicMode.Calm
+      engine.isWarning -> MusicMode.Warning
+      else -> MusicMode.Play
+    }
+    sounds.music(mode)
   }
 
   fun restart() {
@@ -192,6 +203,7 @@ class GameViewModel(
     store.savedGame = null
     isNewBest = false
     screen = Screen.Playing
+    updateMusic()
     lastFrameNanos = 0L
     publish()
   }

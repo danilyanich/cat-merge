@@ -86,7 +86,7 @@ The Kotlin sources live under
 | [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameScreenPreviews`, `CatAnimations`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `Particles`, `EffectsRenderer`, `CatMood`, `Overlays`, `GameIcons` | The screen | Yes |
 | [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatLook`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings | Compose graphics only |
 | [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color` | The fixed colors | Yes |
-| [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundDirector`, `SoundPlayer`, `SoundCache`, `SoundSynth` | Sound | Only `SoundPlayer` |
+| [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundDirector`, `SoundPlayer`, `SoundCache`, `SoundSynth`, `MusicSynth`, `MusicPlayer` | Sound | `SoundPlayer` and `MusicPlayer` |
 | [`data/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/) | `GameStore` | Saving | Only `PreferencesGameStore` |
 | (root) | [`MainActivity`](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt) | The entry point | Yes |
 
@@ -511,7 +511,10 @@ starts with music off if the player previously muted the game.
 **Music.** `MusicSynth` renders an original 20-second, eight-bar music-box loop at 22,050 Hz.
 Bell releases wrap across the loop boundary. `SoundCache` keeps the PCM alongside the effects.
 `MusicMixer` fades the sound. `MusicPlayer` owns a streaming Android `AudioTrack` on a worker.
-The music stops when the app leaves the foreground and resumes when the app returns.
+The menu, gallery and pause card play bells and bass. Play adds an arpeggio. A visible
+warning adds a soft tick-tock. All parts share a sample position. Game over fades the
+music and leaves 250 ms before the lullaby. The music stops when the app leaves the
+foreground and resumes when the app returns to a screen with music.
 
 **Tests** use `RecordingSounds` and `InMemoryGameStore`. Previews draw the screen directly.
 
@@ -680,7 +683,8 @@ the Mac in seconds.
 | `DropInputTest` | 3 | Stage bounds, resting fingers, cancellation |
 | `PettingTest` | 2 | Taps, strokes, hearts and release |
 | `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
-| `MusicTest` | 2 | Cache, loop seam, headroom, fades and wrap |
+| `MusicTest` | 3 | Cache, loop seam, headroom, layer selection, fades and wrap |
+| `BalanceReportTest` | 1 + optional report | Serial and parallel strategies agree |
 | [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 6 | Petting, chains, event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
 | [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 17 | Drops, landings, the tower fix, aim limits, merges, chains, lions, warning delay and grace, fixed steps, guide, restart, seeds |
@@ -688,7 +692,7 @@ the Mac in seconds.
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
-| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 12 | Discovery, navigation, autosave and restore, records, sound, music, drops only during play |
+| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 13 | Discovery, navigation, autosave and restore, records, sound, music modes, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 9 | The faces, blink deadlines, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |

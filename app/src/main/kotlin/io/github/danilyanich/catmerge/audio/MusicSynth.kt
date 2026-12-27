@@ -6,9 +6,9 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-enum class MusicMode { Off, Calm }
+enum class MusicMode { Off, Calm, Play, Warning }
 
-internal enum class Part { Bells }
+internal enum class Part { Bells, Arpeggio, Ticks }
 
 /** Eight bars of original music in 4/4. Each slot is an eighth note at 96 bpm. */
 internal object MusicSynth {
@@ -50,6 +50,22 @@ internal object MusicSynth {
           }
         }
       }
+      Part.Arpeggio -> {
+        val chords = listOf(
+          intArrayOf(62, 66, 69), intArrayOf(59, 62, 66),
+          intArrayOf(55, 59, 62), intArrayOf(57, 61, 64),
+          intArrayOf(62, 66, 69), intArrayOf(54, 57, 61),
+          intArrayOf(55, 59, 62), intArrayOf(57, 61, 64),
+        )
+        chords.forEachIndexed { bar, chord ->
+          intArrayOf(0, 1, 2, 1).forEachIndexed { index, voice ->
+            note(bar * 8 + 1 + 2 * index, chord[voice], 0.065, 0.145)
+          }
+        }
+      }
+      Part.Ticks -> repeat(32) { beat ->
+        note(beat * 2, if (beat % 2 == 0) 84 else 77, 0.085, 0.044)
+      }
     }
     return ShortArray(LENGTH) { (mix[it] * Short.MAX_VALUE).roundToInt().toShort() }
   }
@@ -58,15 +74,26 @@ internal object MusicSynth {
 /** All parts use one sample cursor, including while a part is silent. */
 internal class MusicMixer(private val parts: Map<Part, ShortArray>) {
   private var cursor = 0
-  private var gain = 0f
-  val silent get() = gain == 0f
+  private var bellsGain = 0f
+  private var playGain = 0f
+  private var tickGain = 0f
+  val silent get() = bellsGain == 0f && playGain == 0f && tickGain == 0f
+
+  private fun approach(gain: Float, target: Float) = gain + (target - gain).coerceIn(-0.0002f, 0.00008f)
 
   fun fill(out: ShortArray, mode: MusicMode) {
-    val target = if (mode == MusicMode.Off) 0f else 0.4f
+    val bellsTarget = if (mode == MusicMode.Off) 0f else 0.4f
+    val playTarget = if (mode == MusicMode.Play || mode == MusicMode.Warning) 0.4f else 0f
+    val tickTarget = if (mode == MusicMode.Warning) 0.4f else 0f
     val bells = parts.getValue(Part.Bells)
+    val play = parts.getValue(Part.Arpeggio)
+    val ticks = parts.getValue(Part.Ticks)
     for (i in out.indices) {
-      gain += (target - gain).coerceIn(-0.0002f, 0.00008f)
-      out[i] = (bells[cursor] * gain).roundToInt().toShort()
+      bellsGain = approach(bellsGain, bellsTarget)
+      playGain = approach(playGain, playTarget)
+      tickGain = approach(tickGain, tickTarget)
+      val sample = bells[cursor] * bellsGain + play[cursor] * playGain + ticks[cursor] * tickGain
+      out[i] = sample.roundToInt().coerceIn(-32768, 32767).toShort()
       if (++cursor == MusicSynth.LENGTH) cursor = 0
     }
   }

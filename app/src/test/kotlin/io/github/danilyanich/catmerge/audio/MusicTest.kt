@@ -32,4 +32,17 @@ class MusicTest {
     assertTrue(mixer.silent)
     assertTrue(tail.takeLast(500).all { it.toInt() == 0 })
   }
+
+  @Test fun eachModeAddsOnlyItsOwnLayerAndRampsSmoothly() {
+    val mixer = MusicMixer(Part.entries.associateWith { part ->
+      ShortArray(MusicSynth.LENGTH) { ((part.ordinal + 1) * 1000).toShort() }
+    })
+    val chunk = ShortArray(6000)
+    for ((mode, expected) in listOf(MusicMode.Calm to 400, MusicMode.Play to 1200,
+      MusicMode.Warning to 2400, MusicMode.Play to 1200, MusicMode.Off to 0)) {
+      mixer.fill(chunk, mode)
+      assertEquals(expected, chunk.last().toInt())
+      assertTrue(chunk.indices.drop(1).all { abs(chunk[it] - chunk[it - 1]) <= 2 })
+    }
+  }
 }
