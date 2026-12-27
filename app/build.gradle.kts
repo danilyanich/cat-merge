@@ -112,3 +112,13 @@ dependencies {
 
   testImplementation(libs.junit)
 }
+
+val balanceRounds = providers.gradleProperty("balance")
+tasks.withType<Test>().configureEach {
+  if (balanceRounds.isPresent) {
+    val report = layout.buildDirectory.file("reports/balance.md").get().asFile
+    systemProperty("balance", balanceRounds.get())
+    systemProperty("balance.report", report.absolutePath)
+    outputs.file(report)
+  }
+}

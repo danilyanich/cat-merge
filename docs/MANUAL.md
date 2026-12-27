@@ -783,6 +783,13 @@ adb shell pm clear io.github.danilyanich.catmerge
 
 ## 13. Tuning guide
 
+`./gradlew testDebugUnitTest --tests "*BalanceReport*" -Pbalance=200` writes
+`app/build/reports/balance.md`. Each strategy plays the same 200 seeds with one drop per second.
+RandomAim picks a random position. HalfMatch tries a direct match half the time and otherwise
+aims randomly. Planner prefers direct matches, then the lowest first contact. The strategies
+use the actual engine. They do not model an individual child. The normal suite checks that
+serial and parallel runs agree and skips the full report.
+
 | Wish | Value | Place |
 |---|---|---|
 | A gentler game over | `warningSeconds` (now 2), up to 3 | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
