@@ -11,6 +11,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatMoodTest {
+  @Test fun blinkDeadlinesAlternateAcrossAllPortraits() {
+    for (seed in 1..11) {
+      var time = 0.0
+      repeat(10) {
+        val next = nextBlinkAt(seed, time)
+        assertTrue(next > time)
+        assertTrue(isBlinking(seed, next - 0.001) != isBlinking(seed, next + 0.001))
+        time = next + 0.001
+      }
+    }
+  }
+
 
   private val kitten = CatTier.BLACK_KITTEN
 

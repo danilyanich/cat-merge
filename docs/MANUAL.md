@@ -165,8 +165,10 @@ A good reading order:
 In this example, the tablet runs at 90 Hz. The player touches the screen, moves the finger, and
 lifts it. The cat lands on an equal cat, and the two cats merge.
 
-**Step 1: the frame loop runs.** `GameScreen` runs a loop that never ends. On every display frame,
-the loop calls `GameViewModel.onFrame` with the frame time.
+**Step 1: the frame loop runs.** During play, `GameScreen` calls `GameViewModel.onFrame` on
+every display frame. The pause and game-over screens target about 30 stage frames per second.
+Idle portraits wake at eye changes. A touch starts continuous frames until the reaction ends.
+The restart button animates only while armed.
 
 Code: [GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt),
 [GameViewModel.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt)
@@ -677,7 +679,7 @@ the Mac in seconds.
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
 | [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 10 | Discovery, gallery navigation, the play button, autosave and restore, records at restart and game over, sound, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
-| [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 8 | The faces, the pop, and the squash |
+| [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 9 | The faces, blink deadlines, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |
 | [`SoundSynthTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundSynthTest.kt) | 5 | Length, loudness, no clipping, silent ends, the same output every time, the WAV header, the meow speeds |
 

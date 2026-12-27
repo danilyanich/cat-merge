@@ -44,6 +44,7 @@ import io.github.danilyanich.catmerge.ui.menu.MenuScreen
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
@@ -78,8 +79,11 @@ fun GameScreen(viewModel: GameViewModel) {
     )
     return
   }
-  LaunchedEffect(viewModel) {
-    while (true) withFrameNanos(viewModel::onFrame)
+  LaunchedEffect(viewModel, viewModel.screen) {
+    while (true) {
+      withFrameNanos(viewModel::onFrame)
+      if (viewModel.screen != Screen.Playing) delay(25)
+    }
   }
   GameScreenContent(
     engine = viewModel.state,

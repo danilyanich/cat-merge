@@ -36,10 +36,16 @@ internal fun catFace(cat: CatView, time: Double, isWarning: Boolean, isGameOver:
   }
 
 /** Every cat blinks briefly every 3 to 5.5 seconds, each one at its own rhythm. */
-internal fun isBlinking(seed: Int, time: Double): Boolean {
-  val period = 3.0 + (seed * GOLDEN_RATIO_FRACTION % 1.0) * 2.5
-  val offset = seed * 1.37 % period
-  return (time + offset) % period < BLINK_SECONDS
+private fun blinkPeriod(seed: Int) = 3.0 + (seed * GOLDEN_RATIO_FRACTION % 1.0) * 2.5
+private fun blinkPhase(seed: Int, time: Double, period: Double) = (time + (seed * 1.37 % period)) % period
+
+internal fun isBlinking(seed: Int, time: Double) = blinkPhase(seed, time, blinkPeriod(seed)) < BLINK_SECONDS
+
+/** Time of the next eye change, either closing or opening. */
+internal fun nextBlinkAt(seed: Int, time: Double): Double {
+  val period = blinkPeriod(seed)
+  val phase = blinkPhase(seed, time, period)
+  return time + (if (phase < BLINK_SECONDS) BLINK_SECONDS else period) - phase
 }
 
 private const val GOLDEN_RATIO_FRACTION = 0.6180339887

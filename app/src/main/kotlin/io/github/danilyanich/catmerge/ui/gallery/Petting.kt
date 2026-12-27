@@ -18,6 +18,7 @@ internal class Petting {
   var lean = 0f
     private set
   val happy get() = active || smile > 0f
+  val moving get() = happy || hopAge < 0.32f || hearts.isNotEmpty() || kotlin.math.abs(lean) > 0.001f
   val squash get() = active && distance >= STROKE
   val hop get() = if (hopAge < 0.32f) sin(hopAge * Math.PI / 0.32).toFloat() else 0f
 

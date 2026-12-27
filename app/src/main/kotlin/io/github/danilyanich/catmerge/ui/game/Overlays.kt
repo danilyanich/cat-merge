@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +58,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.time.TimeSource
 
 /**
  * The pause screen has a play button, the best score, and smaller controls. A restart
@@ -196,35 +198,35 @@ private fun ConfirmRestartButton(onRestart: () -> Unit) {
       armed = false
     }
   }
-  val wiggle = rememberInfiniteTransition(label = "wiggle")
-  val angle by
-    wiggle.animateFloat(
+  val angle = if (armed) {
+    rememberInfiniteTransition(label = "wiggle").animateFloat(
       initialValue = -8f,
       targetValue = 8f,
       animationSpec = infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse),
       label = "angle",
     )
+  } else null
   RoundIconButton(
     icon = if (armed) GameIcon.Check else GameIcon.Restart,
     onClick = { if (armed) onRestart() else armed = true },
     size = 88.dp,
     background = if (armed) WarningRed else Cardboard,
     tint = Color.White,
-    modifier = Modifier.graphicsLayer { rotationZ = if (armed) angle else 0f },
+    modifier = Modifier.graphicsLayer { rotationZ = angle?.value ?: 0f },
   )
 }
 
 /** Slowly turning rays behind the crown of a new best score. */
 @Composable
 private fun SunBurst(modifier: Modifier) {
-  val spin = rememberInfiniteTransition(label = "sunburst")
-  val turn by
-    spin.animateFloat(
-      initialValue = 0f,
-      targetValue = 360f,
-      animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
-      label = "turn",
-    )
+  var turn by remember { mutableFloatStateOf(0f) }
+  LaunchedEffect(Unit) {
+    val start = TimeSource.Monotonic.markNow()
+    while (true) {
+      delay(33)
+      turn = (start.elapsedNow().inWholeMilliseconds % 8000) * 0.045f
+    }
+  }
   Canvas(modifier) {
     val rays = 12
     val outer = size.minDimension / 2

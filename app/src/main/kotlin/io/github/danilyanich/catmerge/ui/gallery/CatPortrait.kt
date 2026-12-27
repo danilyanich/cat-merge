@@ -15,6 +15,9 @@ import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.game.drawPetHeart
 import io.github.danilyanich.catmerge.ui.game.isBlinking
+import io.github.danilyanich.catmerge.ui.game.nextBlinkAt
+import kotlinx.coroutines.delay
+import kotlin.time.TimeSource
 
 @Composable
 internal fun CatPortrait(
@@ -38,16 +41,21 @@ internal fun CatPortrait(
   }
 
   val pet = remember(tier) { Petting() }
-  var clock by remember(tier) { mutableDoubleStateOf(0.0) }
-  LaunchedEffect(pet) {
-    var previous = withFrameNanos { it }
+  val start = remember(pet) { TimeSource.Monotonic.markNow() }
+  var clock by remember(pet) { mutableDoubleStateOf(0.0) }
+  var gesture by remember(pet) { mutableIntStateOf(0) }
+  LaunchedEffect(pet, gesture) {
+    var previous = start.elapsedNow().inWholeNanoseconds
     while (true) {
-      withFrameNanos { now ->
-        val seconds = ((now - previous) / 1e9).coerceIn(0.0, 0.1)
-        previous = now
-        pet.advance(seconds.toFloat())
-        clock += seconds
+      if (pet.moving) {
+        withFrameNanos { }
+      } else {
+        delay(((nextBlinkAt(tier.level, clock) - clock) * 1000).toLong() + 1)
       }
+      val now = start.elapsedNow().inWholeNanoseconds
+      pet.advance(((now - previous) / 1e9).coerceIn(0.0, 0.1).toFloat())
+      previous = now
+      clock = now / 1e9
     }
   }
   Canvas(
@@ -55,6 +63,7 @@ internal fun CatPortrait(
       awaitEachGesture {
         val down = awaitFirstDown()
         pet.begin()
+        gesture++
         try {
           while (true) {
             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
