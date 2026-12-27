@@ -58,6 +58,7 @@ internal fun CatPortrait(
         try {
           while (true) {
             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            if (change.isConsumed) break
             val p = change.position
             val delta = p - change.previousPosition
             if (pet.move(p.x / size.width, p.y / size.height, delta.x / size.width, delta.y / size.height)) {

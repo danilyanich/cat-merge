@@ -3,8 +3,6 @@ package io.github.danilyanich.catmerge.ui.game
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,13 +18,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -162,7 +161,6 @@ internal fun GameScreenContent(
           )
         }
       }
-    val playing by rememberUpdatedState(state.screen == Screen.Playing)
     val sprites = remember { CatSprites() }
     val textMeasurer = rememberTextMeasurer()
 
@@ -170,20 +168,22 @@ internal fun GameScreenContent(
     Canvas(Modifier.fillMaxSize()) { drawRoomAndBox(engine.config, layout) }
 
     Canvas(
-      Modifier.fillMaxSize().pointerInput(layout) {
-        awaitEachGesture {
-          val down = awaitFirstDown()
-          if (!playing) return@awaitEachGesture
-          // The cat follows the finger; lifting the finger drops it.
-          actions.onAim(layout.toWorldX(down.position.x))
+      Modifier.fillMaxSize().pointerInput(layout, state.screen) {
+        if (state.screen != Screen.Playing) return@pointerInput
+        val input = DropInput(layout.stage)
+        awaitPointerEventScope {
           while (true) {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-            if (!change.pressed) {
-              actions.onDrop()
-              break
+            val changes = awaitPointerEvent().changes
+            for (change in changes) {
+              if (change.changedToDown()) input.down(change.id.value, change.position.x, change.position.y)
             }
-            actions.onAim(layout.toWorldX(change.position.x))
-            change.consume()
+            for (change in changes) {
+              val id = change.id.value
+              if (!input.owns(id)) continue
+              if (!change.isConsumed) actions.onAim(layout.toWorldX(change.position.x))
+              if (!change.pressed && input.release(id, cancelled = !change.changedToUp())) actions.onDrop()
+              change.consume()
+            }
           }
         }
       }

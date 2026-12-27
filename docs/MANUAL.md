@@ -50,7 +50,8 @@ Two lions do not make a bigger cat. Instead, they leave the box together, and th
 
 More rules:
 
-- The finger moves the dropper. If the finger lifts, then the cat drops.
+- The newest finger that starts on the stage moves the dropper. Its release drops the cat.
+  A cancelled touch or a touch that starts on a side panel or above the stage drops nothing.
 - The next cat appears in the dropper 0.5 seconds after a drop.
 - A bubble in the HUD shows the cat that comes after the held cat.
 - A dotted guide line shows where the held cat will land.
@@ -660,6 +661,7 @@ the Mac in seconds.
 | Suite | Tests | What it checks |
 |---|---|---|
 | `GalleryLayoutTest` | 1 | Portrait and landscape grid fit |
+| `DropInputTest` | 3 | Stage bounds, resting fingers, cancellation |
 | `PettingTest` | 2 | Taps, strokes, hearts and release |
 | `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
 | [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 5 | Petting, event cues, meow timing, muting, and cache replacement |
