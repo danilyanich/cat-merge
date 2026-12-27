@@ -530,7 +530,7 @@ controls navigation:
 - **Restart.** The restart button appears on the pause card only if the box holds some progress. It
   needs two taps within 3 seconds, so a stray tap never deletes a pile
   ([Overlays.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt)).
-  After a restart, an empty game starts at once.
+  A restart keeps a new record before it empties the box.
 - **Play again.** The play-again button on the game-over card appears after 1.2 seconds
   ([Overlays.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt)).
   So fast tapping at the end of a game does not start a new game by accident.
@@ -654,7 +654,7 @@ Android accepts an update only if it is signed with the same key as the installe
 
 ## 11. Tests
 
-All 74 tests are plain JVM tests in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
+The JVM tests live in [`app/src/test/kotlin/`](../app/src/test/kotlin/). They run on
 the Mac in seconds.
 
 | Suite | Tests | What it checks |
@@ -669,7 +669,7 @@ the Mac in seconds.
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
-| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 8 | Discovery, gallery navigation, the play button, saving and restoring, the best score, the restart, the sound setting, drops only during play |
+| [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 9 | Discovery, gallery navigation, the play button, saving and restoring, records at restart and game over, sound, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 8 | The faces, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |

@@ -151,6 +151,7 @@ class GameViewModel(
   }
 
   fun restart() {
+    keepRecord()
     engine.restart()
     animations.clear()
     store.savedGame = null
@@ -185,13 +186,18 @@ class GameViewModel(
   private fun onGameOver() {
     screen = Screen.GameOver
     store.savedGame = null
-    if (engine.score > bestScore) {
-      bestScore = engine.score
-      store.bestScore = bestScore
+    if (keepRecord()) {
       isNewBest = true
       animations.particles.celebrate(engine.config.boxWidth / 2, engine.config.boxHeight)
       sounds.onNewBest()
     }
+  }
+
+  private fun keepRecord(): Boolean {
+    if (engine.score <= bestScore) return false
+    bestScore = engine.score
+    store.bestScore = bestScore
+    return true
   }
 
   private fun save() {

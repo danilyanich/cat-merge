@@ -155,6 +155,24 @@ class GameViewModelTest {
   }
 
   @Test
+  fun restartingKeepsTheCrownWithoutPlayingGameOver() {
+    val store = InMemoryGameStore()
+    val sounds = RecordingSounds()
+    val engine = GameEngine(seed = 6)
+    val game = GameViewModel(engine, sounds, store)
+    game.play()
+    engine.spawn(CatTier.BLACK_KITTEN, 4f, 0.42f)
+    engine.spawn(CatTier.BLACK_KITTEN, 4.83f, 0.42f)
+    game.runFrames(1f)
+    game.pause()
+    game.restart()
+    assertEquals(10, game.bestScore)
+    assertEquals(0, sounds.newBest)
+    game.restart()
+    assertEquals(10, store.bestScore)
+  }
+
+  @Test
   fun restartStartsAnEmptyGame() {
     val viewModel = GameViewModel(GameEngine(GameConfig(), seed = 5), RecordingSounds(), InMemoryGameStore())
     viewModel.play()
