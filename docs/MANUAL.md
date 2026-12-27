@@ -472,9 +472,9 @@ The game has two kinds of sound:
 
 | Sound | Shape | Plays when |
 |---|---|---|
-| Purr | A soft rumble with a 25 Hz pulse | A finger strokes a cat |
+| Purr | A soft rumble with a 25 Hz pulse and filtered air bursts | A finger strokes a cat |
 | Drop | A "plip" that falls from 900 to 450 Hz in 0.08 s | A cat is dropped |
-| Land | A low thump from 150 to 70 Hz with a puff of noise | A dropped cat first lands |
+| Land | A low thump from 150 to 70 Hz with a puff of noise and a short 1.1 kHz knock | A dropped cat first lands |
 | Pop | A bubble pop that rises from 380 to 1100 Hz | Any merge |
 | Chime | The notes C5, E5, G5, C6 | A discovery, a lion, a lion pair, or a new best score |
 | UhOh | The notes E5, C5 | A warning starts |
@@ -682,7 +682,7 @@ the Mac in seconds.
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 9 | The faces, blink deadlines, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |
-| [`SoundSynthTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundSynthTest.kt) | 5 | Length, loudness, no clipping, silent ends, the same output every time, the WAV header, the meow speeds |
+| [`SoundSynthTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundSynthTest.kt) | 6 | Energy above 700 Hz, length, loudness, clipping, silent ends, repeatability, WAV header, meow speeds |
 
 Every test uses a fixed seed.
 [`TestHelpers.kt`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/TestHelpers.kt) adds

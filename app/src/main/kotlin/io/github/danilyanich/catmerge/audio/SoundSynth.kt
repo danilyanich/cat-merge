@@ -92,13 +92,20 @@ internal object SoundSynth {
   private fun purr(): DoubleArray {
     val noise = Random(23)
     var breath = 0.0
+    var lower = 0.0
+    var upper = 0.0
     return DoubleArray(samples(0.8)) { i ->
       val t = i.toDouble() / SAMPLE_RATE
-      breath += 0.06 * (noise.nextDouble(-1.0, 1.0) - breath)
+      val air = noise.nextDouble(-1.0, 1.0)
+      breath += 0.06 * (air - breath)
+      // Difference of two low passes, with corners near 1 and 4 kHz.
+      lower += 0.133 * (air - lower)
+      upper += 0.434 * (air - upper)
       val pulse = 2 * PI * 25 * t + 0.35 * sin(2 * PI * 2 * t)
       val rumble = sin(5 * pulse) + 0.4 * sin(8 * pulse)
       val swell = minOf(1.0, t / 0.08, (0.8 - t) / 0.14)
-      (rumble + 1.8 * breath) * (0.58 + 0.42 * sin(pulse)) * swell
+      val rasp = (upper - lower) * maxOf(0.0, sin(pulse))
+      (rumble + 1.8 * breath + rasp) * (0.58 + 0.42 * sin(pulse)) * swell
     }
   }
 
@@ -119,6 +126,7 @@ internal object SoundSynth {
       val t = i.toDouble() / SAMPLE_RATE
       filtered += 0.08 * ((noise.nextDouble() * 2 - 1) - filtered) // A simple one-pole low-pass filter.
       out[i] += filtered * 1.2 * envelope(t, attack = 0.001, decay = 0.02)
+      out[i] += 0.36 * sin(2 * PI * 1100 * t) * envelope(t, attack = 0.001, decay = 0.009)
     }
     return out
   }

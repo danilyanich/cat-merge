@@ -10,6 +10,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SoundSynthTest {
+  // Subtract the energy of the low DFT bins via the Goertzel recurrence.
+  private fun above700(sound: SynthSound): Double {
+    val samples = SoundSynth.render(sound)
+    var low = 0.0
+    for (bin in 0..(700 * samples.size / SoundSynth.SAMPLE_RATE)) {
+      val coefficient = 2 * kotlin.math.cos(2 * Math.PI * bin / samples.size)
+      var a = 0.0
+      var b = 0.0
+      for (sample in samples) {
+        val next = sample + coefficient * a - b
+        b = a
+        a = next
+      }
+      low += (a * a + b * b - coefficient * a * b) * (if (bin == 0) 1 else 2)
+    }
+    return 1 - low / (samples.size * samples.sumOf { it.toDouble() * it })
+  }
+
+  @Test fun smallSpeakerEnergy() {
+    val purr = above700(SynthSound.Purr)
+    val land = above700(SynthSound.Land)
+    println("High energy: $purr $land")
+    assertTrue(purr in 0.035..0.15)
+    assertTrue(land in 0.025..0.12)
+  }
+
 
   @Test
   fun everySoundIsShortLoudEnoughAndNeverClips() {
