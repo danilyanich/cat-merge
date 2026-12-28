@@ -59,6 +59,13 @@ android {
     }
   }
 
+  dependenciesInfo {
+    // AGP would add a dependency report to the APK signing block. The report is encrypted for
+    // Google Play, so nobody else can read it, and F-Droid and IzzyOnDroid flag it.
+    includeInApk = false
+    includeInBundle = false
+  }
+
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
