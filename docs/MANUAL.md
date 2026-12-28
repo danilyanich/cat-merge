@@ -640,6 +640,7 @@ with rounded numbers:
 | Android CLI (`android`) | 1.1 | Installs SDK packages, renders previews, analyzes APKs |
 | Android SDK | platform 37.2, build-tools 36.0.0, platform-tools | Compiles the app; its `adb` tool talks to the tablet |
 | ffmpeg | 9.1 | Only needed to process the meow recordings again; the build does not need it |
+| GitHub CLI (`gh`) | 2.107 | Only needed to publish a release on GitHub; the build does not need it |
 
 The versions live in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
 
@@ -668,7 +669,8 @@ exists, then [app/build.gradle.kts](../app/build.gradle.kts) creates the release
 config, and [app/build.gradle.kts](../app/build.gradle.kts) uses it. If the file is missing,
 then the build produces `app-release-unsigned.apk`, which Android refuses to install.
 
-Android accepts an update only if it is signed with the same key as the installed app. Back up
+Android accepts an update only if it is signed with the same key as the installed app. This rule
+also protects everybody who installs the game from a GitHub release. Back up
 `keystore/cat-merge-release.jks` and `keystore.properties`. Git ignores both files
 ([.gitignore](../.gitignore)).
 
@@ -740,9 +742,50 @@ adb shell am start -W -n io.github.danilyanich.catmerge/io.github.danilyanich.ca
 ```
 
 `adb install -r` replaces the app but keeps the best score and the save. Run these steps one after
-another, never in parallel. You can also raise `versionCode`
-([app/build.gradle.kts](../app/build.gradle.kts)) for each release, so the tablet can tell
-the versions apart. [`README.md`](../README.md) lists the required tools.
+another, never in parallel. A local install does not need a new `versionCode`, but every public
+release does (see the next task). [`README.md`](../README.md) lists the required tools.
+
+**Publish a release on GitHub:**
+
+A GitHub release lets people install and update the game directly, with Komi Store, or with
+Obtainium. Android refuses an update with a lower `versionCode`, and every update must carry the
+release key.
+
+1. Raise `versionCode` by one, and set the new `versionName`
+   ([app/build.gradle.kts](../app/build.gradle.kts)). Commit the change, and push the commit.
+2. Build from the committed state:
+
+   ```sh
+   ./gradlew clean
+   ./gradlew testDebugUnitTest lintDebug assembleRelease
+   ```
+
+3. Check the signature. The SHA-256 digest must match the fingerprint in
+   [`README.md`](../README.md#signing-certificate).
+
+   ```sh
+   "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+   ```
+
+4. Tag the commit, and push the tag. The example uses version 1.1:
+
+   ```sh
+   git tag -a v1.1 -m "Cat Merge 1.1"
+   git push origin v1.1
+   ```
+
+5. Copy the APK under a name with the version, and write the release notes into
+   `build/release/notes-1.1.md`. Then create the release:
+
+   ```sh
+   mkdir -p build/release
+   cp app/build/outputs/apk/release/app-release.apk build/release/cat-merge-1.1.apk
+   gh release create v1.1 build/release/cat-merge-1.1.apk --verify-tag --title "Cat Merge 1.1" --notes-file build/release/notes-1.1.md
+   ```
+
+The release must be neither a draft nor a pre-release. Komi Store lists only published releases,
+and Obtainium skips pre-releases by default. `--verify-tag` stops the command if the tag is not on
+GitHub yet.
 
 **Render the previews to PNG files:**
 

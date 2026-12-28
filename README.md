@@ -3,9 +3,37 @@
 A drop-and-merge game with cats, made for one kid's Android tablet.
 The player drops a cat into a box. When two equal cats touch, they merge into the next bigger cat.
 
-This is a private family project: no ads, no network access, no analytics, and no permissions.
+This is a family project: no ads, no network access, no analytics, and no permissions.
+
+![A game in progress: cats of many sizes in a cardboard box](docs/screenshots/game.png)
+
+| The menu | The gallery |
+|---|---|
+| ![The menu with the best score and the play button](docs/screenshots/menu.png) | ![The gallery with seven discovered cats and four silhouettes](docs/screenshots/gallery.png) |
 
 The [manual](docs/MANUAL.md) explains how the game, the code, and the tools work.
+
+## Download
+
+The game needs Android 8.0 or newer.
+
+| Source | Steps |
+|---|---|
+| GitHub | Download the APK from the [latest release](https://github.com/danilyanich/cat-merge/releases/latest), and open the APK on the device. |
+| [Komi Store](https://github.com/komi-store/komi-store) | Search for `cat-merge`, and install the game. |
+| [Obtainium](https://github.com/ImranR98/Obtainium) | Add the app with the URL `https://github.com/danilyanich/cat-merge`. |
+
+Komi Store and Obtainium also find and install updates.
+
+### Signing certificate
+
+Every release carries the same signing key. The SHA-256 fingerprint of the signing certificate is:
+
+```
+C9:C5:BD:97:F9:3C:35:ED:F7:B4:D3:12:F9:96:3D:5D:A2:50:A3:FB:7C:94:9C:6B:F4:05:D2:40:82:A6:87:71
+```
+
+`apksigner verify --print-certs <file>.apk` prints the same digest in lowercase and without colons.
 
 ## Requirements
 
@@ -14,6 +42,7 @@ The [manual](docs/MANUAL.md) explains how the game, the code, and the tools work
 | JDK 21 (Temurin) | `brew install --cask temurin@21` |
 | Android CLI | `brew tap android/tap`, then `brew install android-cli` |
 | Android SDK packages | `android sdk install platform-tools platforms/android-37.2 build-tools/36.0.0` |
+| GitHub CLI (only for releases) | `brew install gh`, then `gh auth login` |
 
 Only the preparation of new meow recordings requires ffmpeg. See [Credits](CREDITS.md).
 
@@ -76,6 +105,8 @@ uninstall first, and the uninstall deletes the best score and the saved game.
 On a new computer, copy both files back into the repository folder. Without `keystore.properties`,
 release builds stay unsigned.
 
+The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a release on GitHub.
+
 ## Project layout
 
 | Path | Content |
@@ -89,9 +120,15 @@ release builds stay unsigned.
 | `app/src/test/kotlin/` | JVM unit tests |
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
 | `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
+| `docs/screenshots/` | The screenshots in this README, rendered from the Compose previews |
 
 ## Technical notes
 
 - The app has no orientation lock. The game follows the rotation of the tablet.
 - The app targets API 36, because the tablet runs Android 16. It compiles against API 37.2, because Compose 1.13 needs at least API 37.1.
 - AGP 9.5.3 and Gradle 9.6.0 stay pinned as a tested pair.
+
+## License
+
+The code is under the [MIT License](LICENSE). The two meow recordings are public domain (CC0 1.0),
+and the libraries keep their own licenses. The [credits](CREDITS.md) list the sources.
