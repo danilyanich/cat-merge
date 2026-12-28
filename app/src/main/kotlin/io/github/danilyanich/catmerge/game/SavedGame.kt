@@ -16,6 +16,8 @@ data class SavedGame(
   val cats: List<SavedCat>,
   val warningElapsed: Float = 0f,
   val cooldown: Float? = null,
+  /** The drops since each spawnable cat last came, for the dropper. An older save starts fresh counters. */
+  val spawnCounters: List<Int> = emptyList(),
 ) {
   companion object {
     /**

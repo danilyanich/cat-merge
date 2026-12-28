@@ -171,6 +171,7 @@ class GameEngine(
       biggestTier = biggestTier,
       warningElapsed = warningElapsed.toFloat(),
       cooldown = cooldown.coerceAtLeast(0f),
+      spawnCounters = chance.counters,
       cats =
         catsById.values.map {
           SavedCat(it.tier, it.x, it.y, it.angle, it.vx, it.vy, it.angularVelocity, it.origin, time - it.bornAt, it.hasLanded)
@@ -184,8 +185,8 @@ class GameEngine(
     time = saved.time
     heldTier = saved.heldTier
     nextTier = saved.nextTier
-    // The save does not hold the counters yet, so a restored round starts them fresh.
-    chance.reset()
+    // An older save holds no counters; then the restored round starts them fresh.
+    chance.counters = saved.spawnCounters
     biggestTier = saved.biggestTier
     warningElapsed = saved.warningElapsed.coerceIn(0f, config.warningDelaySeconds + config.warningSeconds).toDouble()
     cooldown = saved.cooldown ?: if (saved.heldTier == null) config.dropCooldownSeconds else 0f

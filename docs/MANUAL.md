@@ -608,8 +608,10 @@ Earlier merge totals cannot be recovered. Restarting a round keeps the collectio
 
 - `SavedGame`
   ([SavedGame.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/SavedGame.kt))
-  holds the score, the time, the held cat, the next cat, the aim, the biggest cat, and every cat in
-  the box with its position, angle, speed, origin, and age.
+  holds the score, the time, the held cat, the next cat, the aim, the biggest cat, the remaining
+  cooldown, the elapsed warning time, the dropper's five counters, and every cat in the box with its
+  position, angle, speed, origin, age, and landing status. A save without counters restores with
+  fresh counters.
 - kotlinx.serialization converts `SavedGame` to JSON and back
   ([GameStore.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/GameStore.kt)).
 - If a save is damaged or comes from another version, then `decodeSavedGame` returns null, and a
@@ -636,10 +638,13 @@ with rounded numbers:
   "aimX": 7.0,
   "biggestTier": null,
   "cats": [
-    { "tier": "BLACK_KITTEN", "x": 3.035, "y": 0.428, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 3.5 },
-    { "tier": "GRAY_TABBY", "x": 4.998, "y": 0.649, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 3.0 },
-    { "tier": "WHITE_KITTEN", "x": 7.038, "y": 0.529, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 2.5 }
-  ]
+    { "tier": "BLACK_KITTEN", "x": 3.035, "y": 0.428, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 3.5, "hasLanded": true },
+    { "tier": "GRAY_TABBY", "x": 4.998, "y": 0.649, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 3.0, "hasLanded": true },
+    { "tier": "WHITE_KITTEN", "x": 7.038, "y": 0.529, "angle": 0.0, "vx": 0.0, "vy": 0.0, "angularVelocity": 0.0, "origin": "Dropped", "age": 2.5, "hasLanded": true }
+  ],
+  "warningElapsed": 0.0,
+  "cooldown": 0.0,
+  "spawnCounters": [5, 2, 1, 6, 6]
 }
 ```
 
@@ -721,7 +726,7 @@ the Mac in seconds.
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`DropperTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/DropperTest.kt) | 8 | Independent picks follow the shares; a zero share never comes up; every fairness keeps the mix and cuts repeats; counters; the aid's matches, crowding, and fallback; a restart resets the counters; the first contact |
-| [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
+| [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 8 | A restored game equals the original, with the dropper counters, and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; a save without counters starts fresh counters; each version loads only its own saves; bad data is rejected |
 | [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 13 | Discovery, navigation, autosave and restore, records, sound, music modes, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 9 | The faces, blink deadlines, the pop, and the squash |

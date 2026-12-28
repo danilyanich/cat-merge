@@ -35,6 +35,8 @@ class SavedGameTest {
     assertEquals(original.aimX, restored.aimX, 1e-6f)
     assertEquals(original.biggestTier, restored.biggestTier)
     assertEquals(original.time, restored.time, 1e-9)
+    assertTrue("The dropper has counted", original.spawnCounters.any { it > 1 })
+    assertEquals(original.spawnCounters, restored.spawnCounters)
     assertEquals(original.cats.map { it.tier }, restored.cats.map { it.tier })
     original.cats.zip(restored.cats).forEach { (a, b) ->
       assertEquals(a.x, b.x, 1e-6f)
@@ -69,19 +71,30 @@ class SavedGameTest {
     assertTrue("The save starts with ${text.take(30)}", text.contains("\"version\":${SavedGame.CURRENT_VERSION}"))
   }
 
+  /** The format of the first builds, which wrote no version field and no dropper counters. */
+  private val firstFormat =
+    """
+    {"score":0,"time":3.5,"heldTier":"WHITE_KITTEN","nextTier":"GRAY_TABBY","aimX":7.0,"biggestTier":null,
+    "cats":[{"tier":"BLACK_KITTEN","x":3.0352173,"y":0.4277439,"angle":0.0,"vx":0.0,"vy":0.0,
+    "angularVelocity":0.0,"origin":"Dropped","age":3.5}]}
+    """
+      .trimIndent()
+
   @Test
   fun aSaveWithoutAVersionCountsAsVersionOne() {
-    // The format of the first builds, which wrote no version field.
-    val oldSave =
-      """
-      {"score":0,"time":3.5,"heldTier":"WHITE_KITTEN","nextTier":"GRAY_TABBY","aimX":7.0,"biggestTier":null,
-      "cats":[{"tier":"BLACK_KITTEN","x":3.0352173,"y":0.4277439,"angle":0.0,"vx":0.0,"vy":0.0,
-      "angularVelocity":0.0,"origin":"Dropped","age":3.5}]}
-      """
-        .trimIndent()
+    assertEquals(listOf(CatTier.BLACK_KITTEN), decodeSavedGame(firstFormat, currentVersion = 1)?.cats?.map { it.tier })
+    assertNull("A later version starts fresh", decodeSavedGame(firstFormat, currentVersion = 2))
+  }
 
-    assertEquals(listOf(CatTier.BLACK_KITTEN), decodeSavedGame(oldSave, currentVersion = 1)?.cats?.map { it.tier })
-    assertNull("A later version starts fresh", decodeSavedGame(oldSave, currentVersion = 2))
+  @Test
+  fun aSaveWithoutCountersRestoresWithFreshCounters() {
+    val saved = decodeSavedGame(firstFormat, currentVersion = 1)!!
+    assertTrue(saved.spawnCounters.isEmpty())
+    val restored = GameEngine(GameConfig(dangerLineY = 1000f), seed = 6)
+    restored.restore(saved)
+    assertEquals(List(5) { 1 }, restored.spawnCounters)
+    assertEquals(CatTier.WHITE_KITTEN, restored.heldTier)
+    assertEquals(CatTier.GRAY_TABBY, restored.nextTier)
   }
 
   @Test
