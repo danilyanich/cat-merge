@@ -121,11 +121,18 @@ dependencies {
 }
 
 val balanceRounds = providers.gradleProperty("balance")
+val dropperRounds = providers.gradleProperty("dropper")
 tasks.withType<Test>().configureEach {
   if (balanceRounds.isPresent) {
     val report = layout.buildDirectory.file("reports/balance.md").get().asFile
     systemProperty("balance", balanceRounds.get())
     systemProperty("balance.report", report.absolutePath)
+    outputs.file(report)
+  }
+  if (dropperRounds.isPresent) {
+    val report = layout.buildDirectory.file("reports/dropper.md").get().asFile
+    systemProperty("dropper", dropperRounds.get())
+    systemProperty("dropper.report", report.absolutePath)
     outputs.file(report)
   }
 }

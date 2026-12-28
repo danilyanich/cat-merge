@@ -719,7 +719,7 @@ the Mac in seconds.
 | `PettingTest` | 2 | Taps, strokes, hearts and release |
 | `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
 | `MusicTest` | 3 | Cache, loop seam, headroom, layer selection, fades and wrap |
-| `BalanceReportTest` | 1 + optional report | Serial and parallel strategies agree |
+| `BalanceReportTest` | 2 + 2 optional reports | Serial and parallel runs agree for the balance report and the dropper report |
 | [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 6 | Petting, chains, event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
 | [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 17 | Drops, landings, the tower fix, aim limits, merges, chains, lions, warning delay and grace, fixed steps, guide, restart, seeds |
@@ -879,7 +879,22 @@ adb shell pm clear io.github.danilyanich.catmerge
 RandomAim picks a random position. HalfMatch tries a direct match half the time and otherwise
 aims randomly. Planner prefers direct matches, then the lowest first contact. The strategies
 use the actual engine. They do not model an individual child. The normal suite checks that
-serial and parallel runs agree and skips the full report.
+serial and parallel runs agree and skips the full report. This report uses the default
+`GameConfig`, so it includes the game's dropper.
+
+`./gradlew testDebugUnitTest --tests "*BalanceReport*" -Pdropper=400` writes
+`app/build/reports/dropper.md`. It compares the dropper of the game with other settings of
+`fairness` and `aid`: the dropper before the two layers (independent picks, no aid), each layer
+alone, the game default, a strong aid of 100 %, and a stress test with an aid of 300 %. Every bot
+plays 400 rounds per setting, and 100 in the stress test. For every bot, the report shows two tables:
+
+- the round length with a paired difference against the dropper before the two layers, the longest
+  round, the endless rounds, and the shares of rounds with a Persian, a tiger, or a lion;
+- the repeats, the runs of big cats, the gaps without a black kitten, and the mix of the cats.
+
+The report fails if a round of a real setting reaches 1000 drops. Each report sends all of its
+rounds to one pool with a thread per processor core, and the bots with the longest rounds start
+first. The dropper report with 400 rounds takes about 20 minutes on the Mac.
 
 | Wish | Value | Place |
 |---|---|---|
