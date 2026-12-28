@@ -32,7 +32,7 @@ A yarn string crosses the box near the top and marks the danger line. If a cat s
 yarn line for 0.4 seconds after any drop grace, a 3-second warning starts. If the pile
 stays too high for the whole warning, the game ends.
 
-| Level | Cat | Code name | Radius (units) | Points for a merge into it | Chance in the dropper |
+| Level | Cat | Code name | Radius (units) | Points for a merge into it | Base share in the dropper |
 |---|---|---|---|---|---|
 | 1 | Black kitten | `BLACK_KITTEN` | 0.42 | – | 30 % |
 | 2 | White kitten | `WHITE_KITTEN` | 0.52 | 10 | 25 % |
@@ -54,6 +54,9 @@ More rules:
 - The newest finger that starts on the stage moves the dropper. Its release drops the cat.
   A cancelled touch or a touch that starts on a side panel or above the stage drops nothing.
 - The next cat appears in the dropper 0.5 seconds after a drop.
+- The dropper spreads the cats evenly: the chance of a cat grows with every drop since it last came.
+  It also helps a little: a cat that can land on an equal cat comes more often, and big cats come less
+  often while the pile is high. [Section 5](#5-the-rules-engine) explains both layers.
 - A bubble in the HUD shows the cat that comes after the held cat.
 - A dotted guide line shows where the held cat will land.
 - A freshly dropped cat does not count for the yarn line during its first second. A cat that falls
@@ -70,7 +73,7 @@ The screens show numbers but no words. Every button is a picture, because the pl
 MainActivity                      Android entry point, full screen
 └── GameScreen (Compose)          touch input, frame loop, HUD, overlays
     └── GameViewModel             screens, saving, best score, sound setting
-        ├── GameEngine            rules: aim, drop, merge, score, warning
+        ├── GameEngine            rules: aim, drop, dropper, merge, score, warning
         │   └── JBox2dPhysics → JBox2D world (circles in a box)
         ├── CatAnimations               particles and landing squashes
         ├── SoundDirector         SoundPool: 8 synthesized effects, 2 meows; AudioTrack: music
@@ -82,7 +85,7 @@ The Kotlin sources live under
 
 | Folder | Files | Job | Uses Android? |
 |---|---|---|---|
-| [`game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/) | `GameEngine`, `GameState`, `GameConfig`, `CatTier`, `Cat`, `GameEvent`, `JBox2dPhysics`, `WeightedPick`, `SavedGame` | Rules and physics | No |
+| [`game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/) | `GameEngine`, `GameState`, `GameConfig`, `CatTier`, `Cat`, `GameEvent`, `JBox2dPhysics`, `Dropper`, `SavedGame` | Rules and physics | No |
 | [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameScreenPreviews`, `CatAnimations`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `Particles`, `EffectsRenderer`, `CatMood`, `Overlays`, `GameIcons` | The screen | Yes |
 | [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatLook`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings | Compose graphics only |
 | [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color` | The fixed colors | Yes |
@@ -112,8 +115,9 @@ A good reading order:
 2. [`game/Cat.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/Cat.kt) and
    [`game/GameEvent.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEvent.kt):
    the data.
-3. [`game/GameEngine.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt):
-   the rules.
+3. [`game/GameEngine.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt)
+   and [`game/Dropper.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/Dropper.kt):
+   the rules and the dropper.
 4. [`game/JBox2dPhysics.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt):
    the physics.
 5. [`ui/game/GameViewModel.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt):
@@ -238,10 +242,11 @@ Code: [GameEngine.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game
 [JBox2dPhysics.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt)
 
 **Step 9: the dropper refills.** After 0.5 seconds, `updateCooldown` moves the next cat into the
-dropper. A weighted random pick chooses the new next cat.
+dropper. The dropper chooses the new next cat in two layers: the aid sets a target mix from the
+pile, and the rising chance picks a cat from that mix.
 
 Code: [GameEngine.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt),
-[WeightedPick.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/WeightedPick.kt)
+[Dropper.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/Dropper.kt)
 
 **Step 10: the effects and the sounds react.** Back in `onFrame`, the view model collects every
 event from the engine. Each event goes to `CatAnimations.onEvent` and to `SoundDirector.onEvent`. A
@@ -322,6 +327,29 @@ started (`Cat.restingSince`). The drawing uses this for the sleepy face.
 ([GameEngine.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameEngine.kt)).
 The same seed with the same inputs gives the same pile, and a test checks this. The app uses the
 clock as the seed, so every game is different.
+
+**The dropper.** Every cat comes from two separate layers
+([Dropper.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/Dropper.kt)). The layers
+share only the target mix: the shares of the five spawnable cats for the next pick.
+
+| Layer | Reads | Decides | Remembers | Setting |
+|---|---|---|---|---|
+| `SpawnAid` | The settled pile (no falling cat) | The target mix | Nothing | `GameConfig.aid`, now 0.5; 0 is off |
+| `RisingChance` | Only the target mix | Which cat comes next | The drops since each cat last came | `GameConfig.fairness`, now 1; 0 picks independently |
+
+- The aid starts from `spawnWeights`. A cat that would first touch an equal cat somewhere along the
+  box gets its weight multiplied by 1 + 3 × aid. While the highest settled cat rises from half the
+  yarn height to the yarn, the bigger cats lose up to 80 % × aid of their weight: the Siamese loses
+  the most, and the black kitten nothing. The weights are then scaled to a sum of 1.
+- The rising chance picks with weight = target^(1 + fairness) × (drops since that cat came)^fairness.
+  This rule needs no tuning: with a fixed target, the shares stay within 0.5 points of the target.
+  With fairness 1, only about 8 % of the drops repeat the cat before, against 22.5 % with
+  independent picks.
+- Every pick uses one random number of the engine. The held cat and the next cat of a fresh round
+  come from the empty box, so they follow `spawnWeights`.
+
+The simulator chose these defaults: with them, a round lasts 12 to 16 % longer than with independent
+picks and no aid, and no simulated round became endless.
 
 **Tuning values.** `GameConfig`
 ([GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt))
@@ -692,7 +720,7 @@ the Mac in seconds.
 | [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 17 | Drops, landings, the tower fix, aim limits, merges, chains, lions, warning delay and grace, fixed steps, guide, restart, seeds |
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
-| [`WeightedPickTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/WeightedPickTest.kt) | 2 | The chances follow the weights; a zero weight never comes up |
+| [`DropperTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/DropperTest.kt) | 8 | Independent picks follow the shares; a zero share never comes up; every fairness keeps the mix and cuts repeats; counters; the aid's matches, crowding, and fallback; a restart resets the counters; the first contact |
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 7 | A restored game equals the original and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; each version loads only its own saves; bad data is rejected |
 | [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 13 | Discovery, navigation, autosave and restore, records, sound, music modes, drops only during play |
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
@@ -853,6 +881,8 @@ serial and parallel runs agree and skips the full report.
 | A gentler game over | `warningSeconds` (3) and `warningDelaySeconds` (0.4) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | More room above the pile | `dangerLineY` (11.5); the rim is at 12.5 | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | Easier merges | More weight for small cats in `spawnWeights` (now 30, 25, 20, 15, 10) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
+| More or less help from the dropper | `aid` (now 0.5); 0 is off, 1 is strong | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
+| A more even or a more random order | `fairness` (now 1); 0 picks independently, 2 is very regular | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | A faster pace | Lower `dropCooldownSeconds` (now 0.5) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | Floatier falls | Lower `gravity` (now 40) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | Bouncier cats | Higher `restitution` (now 0.15) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |

@@ -25,8 +25,18 @@ data class GameConfig(
   /** A brief crossing does not trigger a visible or audible warning. */
   val warningDelaySeconds: Float = 0.4f,
   val warningSeconds: Float = 3f,
-  /** Relative chances of the five spawnable cats, from the smallest up. */
+  /** Relative chances of the five spawnable cats, from the smallest up. Without aid, the dropper keeps this mix. */
   val spawnWeights: List<Int> = listOf(30, 25, 20, 15, 10),
+  /**
+   * How evenly the dropper spreads the cats. 0 picks every cat independently. Above 0, the chance of a
+   * cat grows with every drop since it last came, so streaks and long waits become rare.
+   */
+  val fairness: Float = 1f,
+  /**
+   * How much the dropper helps; 0 is off. A cat that can land directly on an equal cat comes more often,
+   * and the bigger cats come less often while the pile is high.
+   */
+  val aid: Float = 0.5f,
   /** 1/180 s divides both a 90 Hz frame (2 steps) and a 60 Hz frame (3 steps) evenly. */
   val stepSeconds: Float = 1f / 180f,
   /** Upper limit of physics steps per frame, so a slow frame never snowballs. */
@@ -52,6 +62,8 @@ data class GameConfig(
     require(dropJitter >= 0f && dropJitter.isFinite())
     require(spawnWeights.size == CatTier.SPAWNABLE.size) { "One spawn weight per spawnable cat" }
     require(spawnWeights.all { it >= 0 } && spawnWeights.sum() > 0) { "Spawn weights must be positive" }
+    require(fairness >= 0f && fairness.isFinite()) { "Fairness must be 0 or more" }
+    require(aid >= 0f && aid.isFinite()) { "Aid must be 0 or more" }
     require(dropY - CatTier.SPAWNABLE.last().radius > boxHeight) { "The dropper must hang above the rim" }
   }
 }

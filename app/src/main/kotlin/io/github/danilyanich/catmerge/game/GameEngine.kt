@@ -24,6 +24,7 @@ class GameEngine(
   }
 
   private val random = Random(seed)
+  private val chance = RisingChance(config.fairness.toDouble())
   private val catsById = LinkedHashMap<Int, Cat>()
   private val events = ArrayList<GameEvent>()
   private val bodyState = BodyState()
@@ -125,14 +126,15 @@ class GameEngine(
    * touches a cat or the floor. The guide line ends there. It ignores any rolling after the touch.
    */
   override fun landingBottom(x: Float, radius: Float): Float {
-    var center = radius
-    for (cat in catsById.values) {
-      val reach = radius + cat.radius
-      val dx = abs(cat.x - x)
-      if (dx < reach) center = max(center, cat.y + sqrt(reach * reach - dx * dx))
-    }
-    return center - radius
+    val cat = firstContact(catsById.values, x, radius) ?: return 0f
+    val reach = radius + cat.radius
+    val dx = abs(cat.x - x)
+    return cat.y + sqrt(reach * reach - dx * dx) - radius
   }
+
+  /** The drops since each spawnable cat last came. The dropper's rising chance uses them. */
+  internal val spawnCounters: List<Int>
+    get() = chance.counters
 
   /** Returns the events since the last call and forgets them. */
   fun drainEvents(): List<GameEvent> {
@@ -154,6 +156,7 @@ class GameEngine(
     warningElapsed = 0.0
     biggestTier = null
     aimX = config.boxWidth / 2
+    chance.reset()
     resetDropper()
   }
 
@@ -181,6 +184,8 @@ class GameEngine(
     time = saved.time
     heldTier = saved.heldTier
     nextTier = saved.nextTier
+    // The save does not hold the counters yet, so a restored round starts them fresh.
+    chance.reset()
     biggestTier = saved.biggestTier
     warningElapsed = saved.warningElapsed.coerceIn(0f, config.warningDelaySeconds + config.warningSeconds).toDouble()
     cooldown = saved.cooldown ?: if (saved.heldTier == null) config.dropCooldownSeconds else 0f
@@ -236,11 +241,13 @@ class GameEngine(
 
   private fun resetDropper() {
     cooldown = 0f
-    heldTier = randomSpawnTier()
-    nextTier = randomSpawnTier()
+    heldTier = nextSpawnTier()
+    nextTier = nextSpawnTier()
   }
 
-  private fun randomSpawnTier(): CatTier = CatTier.SPAWNABLE[random.pickWeighted(config.spawnWeights)]
+  /** The aid turns the settled pile into a target mix, and the rising chance picks a cat from it. */
+  private fun nextSpawnTier(): CatTier =
+    chance.pick(SpawnAid.target(config, catsById.values.filterNot(::isInDropGrace)), random.nextDouble())
 
   private fun syncCats() {
     for (cat in catsById.values) {
@@ -325,7 +332,7 @@ class GameEngine(
     cooldown -= config.stepSeconds
     if (cooldown <= 0f) {
       heldTier = nextTier
-      nextTier = randomSpawnTier()
+      nextTier = nextSpawnTier()
       aim(aimX) // A bigger cat may need more room at the wall.
     }
   }
