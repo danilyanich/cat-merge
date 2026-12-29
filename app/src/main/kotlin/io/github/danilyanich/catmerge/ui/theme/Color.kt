@@ -11,6 +11,12 @@ val Cardboard = Color(0xFFD9A066)
 /** Darker cardboard for edges. */
 val CardboardShadow = Color(0xFFB57F45)
 
+/**
+ * Cardboard buttons with a white icon. White on [Cardboard] has a contrast of only 2.3:1; on this
+ * color it has 3.45:1, above the 3:1 that icons need.
+ */
+val ButtonCardboard = CardboardShadow
+
 /** The inside of the box, a little darker than the room. */
 val BoxInside = Color(0xFFF3D9B5)
 

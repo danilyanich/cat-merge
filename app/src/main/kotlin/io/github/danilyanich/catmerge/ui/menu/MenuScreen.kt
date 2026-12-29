@@ -18,6 +18,7 @@ import io.github.danilyanich.catmerge.ui.game.BestScore
 import io.github.danilyanich.catmerge.ui.game.GameIcon
 import io.github.danilyanich.catmerge.ui.game.MusicButton
 import io.github.danilyanich.catmerge.ui.game.RoundIconButton
+import io.github.danilyanich.catmerge.ui.theme.ButtonCardboard
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
 import io.github.danilyanich.catmerge.ui.theme.Yarn
@@ -84,7 +85,7 @@ internal fun MenuScreen(
           MusicButton(musicOn, onToggleMusic, side * 0.12f)
           RoundIconButton(
             if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
-            onToggleSound, side * 0.12f, Cardboard, Color.White,
+            onToggleSound, side * 0.12f, ButtonCardboard, Color.White,
           )
         }
       }

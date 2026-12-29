@@ -664,7 +664,13 @@ with rounded numbers:
 - `MainActivity`
   ([MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt))
   hides the system bars (immersive mode), connects the volume buttons to the media volume, and
-  shows `GameScreen`. `ScoreNumber` uses Compose Foundation’s `BasicText`.
+  shows `GameScreen`. `ScoreNumber` uses Compose Foundation’s `BasicText` with `autoSize`: a
+  number stays on one line and shrinks until it fits its space, also with a large system font
+  ([Overlays.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt)).
+- `RoundIconButton` is always a square, so it stays round. If its row has too little room, then
+  it gets smaller instead of flat. Buttons with a white icon use `ButtonCardboard`, a darker
+  cardboard, because white on the light cardboard is too faint
+  ([Color.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/Color.kt)).
 - `AndroidManifest.xml` locks the game to portrait, declares the game category, and declares no
   permissions. It removes a permission that the androidx.core library would otherwise add
   ([AndroidManifest.xml](../app/src/main/AndroidManifest.xml)).

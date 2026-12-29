@@ -22,11 +22,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,9 +44,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -52,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.theme.ButtonCardboard
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
@@ -84,14 +89,14 @@ internal fun PauseOverlay(
       BestScore(bestScore, size = 44.dp)
       RoundIconButton(GameIcon.Play, onPlay, size = 168.dp, background = Yarn, tint = Color.White)
       Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton(GameIcon.Home, onHome, 88.dp, Cardboard, Color.White)
+        RoundIconButton(GameIcon.Home, onHome, 88.dp, ButtonCardboard, Color.White)
         if (canRestart) ConfirmRestartButton(onRestart)
         MusicButton(musicOn, onToggleMusic, 88.dp)
         RoundIconButton(
           icon = if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
           onClick = onToggleSound,
           size = 88.dp,
-          background = Cardboard,
+          background = ButtonCardboard,
           tint = Color.White,
         )
       }
@@ -141,7 +146,7 @@ internal fun GameOverOverlay(
       Box(Modifier.size(292.dp, 168.dp), contentAlignment = Alignment.Center) {
         AnimatedVisibility(visible = ready, enter = fadeIn() + scaleIn(initialScale = 0.6f)) {
           Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundIconButton(GameIcon.Home, onHome, 88.dp, Cardboard, Color.White)
+            RoundIconButton(GameIcon.Home, onHome, 88.dp, ButtonCardboard, Color.White)
             RoundIconButton(GameIcon.Restart, onPlayAgain, 168.dp, Yarn, Color.White)
           }
         }
@@ -150,19 +155,29 @@ internal fun GameOverOverlay(
   }
 }
 
+/**
+ * A number on one line. It takes [size] if its space allows, and it shrinks to fit otherwise, so a long
+ * number or a large system font never wraps or spills. It is never taller than one line of [size]
+ * at the normal font size, so a layout can reserve [numberHeight] for it.
+ */
 @Composable
-internal fun ScoreNumber(score: Int, size: TextUnit, best: Boolean = false) {
+internal fun ScoreNumber(score: Int, size: TextUnit, modifier: Modifier = Modifier, best: Boolean = false) {
   BasicText(
     text = score.toString(),
+    modifier = modifier.heightIn(max = numberHeight(size)),
     style = TextStyle(
-      fontSize = size,
       fontWeight = if (best) FontWeight.Bold else FontWeight.Black,
       color = if (best) Ink.copy(alpha = 0.85f) else Ink,
       letterSpacing = 0.5.sp,
-      lineHeight = 24.sp,
     ),
+    maxLines = 1,
+    softWrap = false,
+    autoSize = TextAutoSize.StepBased(minFontSize = MIN_NUMBER_SIZE, maxFontSize = size, stepSize = 0.5.sp),
   )
 }
+
+/** The height of one line of digits of [size] at the normal font size, with a little room to spare. */
+internal fun numberHeight(size: TextUnit): Dp = (size.value * NUMBER_LINE_HEIGHT).dp
 
 /** A crown with the best score next to it. */
 @Composable
@@ -185,7 +200,10 @@ internal fun BestScore(bestScore: Int, size: Dp, modifier: Modifier = Modifier, 
   }
 }
 
-/** A round button that shrinks a little while pressed. */
+/**
+ * A round button that shrinks a little while pressed. Its size is also its touch area. If the parent
+ * offers less room than [size], then the button gets smaller but stays round.
+ */
 @Composable
 internal fun RoundIconButton(
   icon: GameIcon,
@@ -200,7 +218,7 @@ internal fun RoundIconButton(
   val scale by animateFloatAsState(if (pressed) 0.88f else 1f, label = "press")
   Box(
     modifier
-      .size(size)
+      .square(size)
       .graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -210,8 +228,15 @@ internal fun RoundIconButton(
       .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
-    GameIconView(icon, tint, Modifier.size(size * 0.62f))
+    GameIconView(icon, tint, Modifier.fillMaxSize(0.62f))
   }
+}
+
+/** A square of [size], or a smaller square if the parent offers less room. */
+private fun Modifier.square(size: Dp) = layout { measurable, constraints ->
+  val side = minOf(size.roundToPx(), constraints.maxWidth, constraints.maxHeight)
+  val placeable = measurable.measure(Constraints.fixed(side, side))
+  layout(side, side) { placeable.place(0, 0) }
 }
 
 /** The first tap arms the button (it turns red, shows a check, and wiggles); the second tap restarts. */
@@ -236,7 +261,7 @@ private fun ConfirmRestartButton(onRestart: () -> Unit) {
     icon = if (armed) GameIcon.Check else GameIcon.Restart,
     onClick = { if (armed) onRestart() else armed = true },
     size = 88.dp,
-    background = if (armed) WarningRed else Cardboard,
+    background = if (armed) WarningRed else ButtonCardboard,
     tint = Color.White,
     modifier = Modifier.graphicsLayer { rotationZ = angle?.value ?: 0f },
   )
@@ -301,3 +326,9 @@ private fun Card(content: @Composable () -> Unit) {
 
 private const val PLAY_AGAIN_DELAY_MILLIS = 1200L
 private const val CONFIRM_WINDOW_MILLIS = 3000L
+
+/** One line of digits is about 1.17 times as tall as the font size. */
+private const val NUMBER_LINE_HEIGHT = 1.2f
+
+/** A number never shrinks below this size; at this size even 9 digits fit on the smallest phone. */
+private val MIN_NUMBER_SIZE = 6.sp
