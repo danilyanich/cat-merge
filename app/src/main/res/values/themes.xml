@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The room color behind the first frame avoids a white flash at start. -->
+    <!--
+        The room color behind the first frame avoids a white flash at start. A tablet held sideways
+        shows the portrait game between two bars; devices that paint these bars in the app color
+        then paint them in the room color too.
+    -->
     <style name="Theme.CatMerge" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/room_wall</item>
+        <item name="android:colorBackground">@color/room_wall</item>
     </style>
 </resources>
