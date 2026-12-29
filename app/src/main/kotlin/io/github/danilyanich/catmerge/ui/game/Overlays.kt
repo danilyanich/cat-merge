@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -118,7 +119,9 @@ internal fun GameOverOverlay(
   onPlayAgain: () -> Unit,
   onHome: () -> Unit,
 ) {
-  var ready by remember { mutableStateOf(false) }
+  // A preview is one still frame, so it shows the buttons at once.
+  val preview = LocalInspectionMode.current
+  var ready by remember { mutableStateOf(preview) }
   LaunchedEffect(Unit) {
     delay(PLAY_AGAIN_DELAY_MILLIS)
     ready = true

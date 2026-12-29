@@ -19,7 +19,13 @@ internal fun previewEngine(config: GameConfig = GameConfig()): GameEngine =
     aim(6.5f)
   }
 
-private fun previewState(engine: GameEngine, screen: Screen, score: Int = 1230, isNewBest: Boolean = false) =
+internal fun previewState(
+  engine: GameEngine,
+  screen: Screen,
+  score: Int = 1230,
+  isNewBest: Boolean = false,
+  hasProgress: Boolean = true,
+) =
   HudState(
     screen = screen,
     score = score,
@@ -28,11 +34,11 @@ private fun previewState(engine: GameEngine, screen: Screen, score: Int = 1230, 
     biggestTier = CatTier.PERSIAN,
     soundOn = true,
     isNewBest = isNewBest,
-    hasProgress = true,
+    hasProgress = hasProgress,
   )
 
 @Composable
-private fun PreviewScreen(engine: GameEngine, animations: CatAnimations = remember { CatAnimations() }, state: HudState) {
+internal fun PreviewScreen(engine: GameEngine, animations: CatAnimations = remember { CatAnimations() }, state: HudState) {
   animations.update(0f, engine)
   GameScreenContent(engine, animations, { 0L }, state, GameActions())
 }

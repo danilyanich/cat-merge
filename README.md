@@ -66,6 +66,7 @@ The Gradle wrapper downloads Gradle itself, so a separate Gradle install is not 
 | Release build | `./gradlew assembleRelease` |
 | List the Compose previews | `android preview list :app` |
 | Render a preview to PNG | `android preview render --fqn=<preview name> --output=<folder> :app` |
+| Render every screen at every size | `python3 scripts/render-layouts.py`, then open `scripts/layouts.html` |
 
 ## Install on the tablet
 
@@ -121,6 +122,8 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
 | `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
 | `docs/screenshots/` | The screenshots in this README, rendered from the Compose previews |
+| `scripts/` | The link check of the docs, and the layout renders with their viewer |
+| `captures/layouts/` | The layout renders of every commit; Git ignores this folder |
 
 ## Technical notes
 

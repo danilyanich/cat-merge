@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout renders</title>
+<!--
+  The viewer for scripts/render-layouts.py. It knows no screens, sizes, or revisions of its own:
+  it reads them from ../captures/layouts/index.js, which the script writes. Open this file directly
+  in a browser; it needs no server.
+-->
+<style>
+  :root {
+    --bg: #f4efe8;
+    --panel: #fffaf4;
+    --ink: #3b3029;
+    --muted: #8b7c70;
+    --line: #e2d5c4;
+    --chip: #efe6da;
+    --accent: #d9576b;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  button, select, input { font: inherit; color: inherit; }
+  header { flex: none; padding: 10px 16px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-bottom: 10px; }
+  h1 { margin: 0; font-size: 15px; }
+  .views, .pages { display: flex; gap: 4px; }
+  .pages { overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; }
+  .tab {
+    flex: none;
+    max-width: 340px;
+    overflow: hidden;
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--chip);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .tab:hover { border-color: var(--muted); }
+  .tab[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .tab[aria-selected="true"] .badge { background: #fff; color: var(--ink); }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-left: auto; }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .controls select { padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .controls input[type="range"] { width: 120px; }
+  #zoom-value { min-width: 4em; color: var(--ink); }
+  .revisions { position: relative; }
+  .revisions summary { color: var(--muted); list-style: none; cursor: pointer; }
+  .revisions summary::-webkit-details-marker { display: none; }
+  .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: min(560px, 90vw);
+    max-height: 60vh;
+    overflow: auto;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(59, 48, 41, 0.18);
+  }
+  .menu .actions { display: flex; gap: 6px; margin-bottom: 4px; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); }
+  .menu .actions button { padding: 1px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--chip); cursor: pointer; }
+  .menu label { display: flex; align-items: baseline; gap: 8px; padding: 3px 4px; color: var(--ink); }
+  main { flex: 1; min-height: 0; overflow: auto; }
+  .grid { display: grid; align-items: start; width: max-content; padding-bottom: 24px; }
+  .cell { padding: 8px; }
+  .colhead, .rowhead, .corner { align-self: stretch; background: var(--bg); }
+  .colhead { position: sticky; top: 0; z-index: 2; padding-top: 12px; border-bottom: 1px solid var(--line); }
+  .rowhead { position: sticky; left: 0; z-index: 1; width: 210px; padding-left: 16px; border-right: 1px solid var(--line); }
+  .corner { position: sticky; top: 0; left: 0; z-index: 3; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .head { cursor: pointer; }
+  .head:hover .name { color: var(--accent); }
+  .name { font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .hash { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; }
+  .subject { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .shot {
+    display: block;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(59, 48, 41, 0.15), 0 2px 10px rgba(59, 48, 41, 0.08);
+    cursor: zoom-in;
+  }
+  .missing {
+    display: grid;
+    place-items: center;
+    border: 1px dashed var(--muted);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+  }
+  .empty { max-width: 600px; margin: 64px auto; padding: 0 24px; }
+  .empty pre { padding: 10px 14px; border-radius: 6px; background: var(--chip); }
+  #viewer { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: rgba(28, 22, 18, 0.94); color: #f6efe6; }
+  #viewer .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; }
+  #viewer .title { font-weight: 600; }
+  #viewer .sub { color: #c4b5a6; }
+  #viewer .hint { margin-left: auto; color: #a8998b; }
+  #viewer a { color: #f6efe6; }
+  #viewer button { padding: 2px 10px; border: 1px solid #6d5f54; border-radius: 6px; background: none; cursor: pointer; }
+  #viewer .stage { display: flex; flex: 1; min-height: 0; overflow: auto; padding: 0 16px 16px; }
+  #viewer img { display: block; margin: auto; border-radius: 4px; background: #fff; cursor: zoom-out; }
+  #viewer .stage.fit img { max-width: calc(100vw - 32px); max-height: calc(100vh - 80px); cursor: zoom-in; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Layout renders</h1>
+    <nav class="views" id="views" aria-label="Views"></nav>
+    <span class="sub" id="summary"></span>
+    <div class="controls" id="controls" hidden>
+      <label>Orientation
+        <select id="orientation">
+          <option value="all">All</option>
+          <option value="portrait">Portrait</option>
+          <option value="landscape">Landscape</option>
+        </select>
+      </label>
+      <label>Scale
+        <select id="scale">
+          <option value="real">True size</option>
+          <option value="fit">Fit to a box</option>
+        </select>
+      </label>
+      <label>Zoom <input id="zoom" type="range" min="10" max="100" step="5"> <span id="zoom-value"></span></label>
+      <details class="revisions" id="revisions">
+        <summary id="revisions-summary"></summary>
+        <div class="menu" id="revisions-menu"></div>
+      </details>
+    </div>
+  </div>
+  <nav class="pages" id="pages" aria-label="Tabs"></nav>
+</header>
+<main id="grid"></main>
+<div id="viewer" hidden>
+  <div class="top">
+    <div>
+      <div class="title" id="viewer-title"></div>
+      <div class="sub" id="viewer-revision"></div>
+    </div>
+    <span class="hint">Arrow keys move through the grid. Space zooms. Esc closes.</span>
+    <a id="viewer-file" target="_blank" rel="noopener">Open the file</a>
+    <button id="viewer-close" type="button">Close</button>
+  </div>
+  <div class="stage fit" id="viewer-stage"><img id="viewer-image" alt=""></div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  // This page lives in scripts/; the renders and their index live in captures/layouts/.
+  const ROOT = '../captures/layouts/';
+
+  // Each view has one tab per item of its own dimension, and a grid of the two other dimensions.
+  const VIEWS = {
+    revision: { label: 'By revision', rows: 'scene', cols: 'size' },
+    scene: { label: 'By screen', rows: 'revision', cols: 'size' },
+    size: { label: 'By size', rows: 'revision', cols: 'scene' },
+  };
+  const NOUNS = { revision: 'revision', scene: 'screen', size: 'size' };
+  const ORIENTATIONS = ['all', 'portrait', 'landscape'];
+  const DEFAULT_ZOOM = 30;
+
+  const DIMENSIONS = {
+    revision: {
+      items: () => revisions.filter((revision) => !state.hidden.has(revision.key)),
+      key: (revision) => revision.key,
+      tab: (revision) => [el('span', { class: 'hash' }, revision.short), ' ', revision.subject, dirtyBadge(revision)],
+      title: (revision) => revision.subject,
+      head: (revision) => [
+        el('div', {}, el('span', { class: 'hash name' }, revision.short), dirtyBadge(revision)),
+        el('div', { class: 'subject' }, revision.subject),
+        el('div', { class: 'sub' }, revisionDate(revision)),
+      ],
+    },
+    scene: {
+      items: () => scenes,
+      key: (scene) => scene,
+      tab: (scene) => human(scene),
+      title: (scene) => scene,
+      head: (scene) => el('div', { class: 'name' }, human(scene)),
+    },
+    size: {
+      items: () => sizes.filter((size) => state.orientation === 'all' || state.orientation === orientation(size)),
+      key: (size) => size.id,
+      tab: (size) => size.label + ' ' + size.width + '×' + size.height,
+      title: (size) => size.width + ' × ' + size.height + ' dp',
+      head: (size) => [el('div', { class: 'name' }, size.label), el('div', { class: 'sub' }, size.width + ' × ' + size.height + ' dp')],
+    },
+  };
+
+  const byId = (id) => document.getElementById(id);
+  const main = byId('grid');
+  let data = null;
+  let revisions = [];
+  let scenes = [];
+  let sizes = [];
+  let shots = new Map();
+  let state = null;
+  let matrix = [];
+  let open = null;
+  let fit = true;
+  let written = '';
+
+  // A script element works from file://, where fetch does not. The query skips the browser cache.
+  const index = document.createElement('script');
+  index.src = ROOT + 'index.js?t=' + Date.now();
+  index.onload = start;
+  index.onerror = showEmpty;
+  document.head.append(index);
+
+  function start() {
+    data = window.LAYOUTS;
+    if (!data || !Array.isArray(data.revisions) || data.revisions.length === 0) return showEmpty();
+    revisions = data.revisions.map((revision) => Object.assign({}, revision, { key: revision.short + (revision.dirty ? '-dirty' : '') }));
+    scenes = unique(revisions.flatMap((revision) => revision.scenes), (scene) => scene);
+    sizes = unique(revisions.flatMap((revision) => revision.sizes), (size) => size.id).sort(bySize);
+    for (const revision of revisions) {
+      for (const shot of revision.shots) {
+        shots.set(revision.key + '|' + shot.scene + '|' + shot.size, Object.assign({ revision: revision }, shot));
+      }
+    }
+    state = readHash();
+    bindControls();
+    byId('controls').hidden = false;
+    update(true);
+  }
+
+  function update(resetScroll) {
+    const page = selected(state.view);
+    if (page) state.pages[state.view] = DIMENSIONS[state.view].key(page);
+    writeHash();
+    renderHeader(page, resetScroll);
+    renderGrid(page);
+    if (resetScroll) main.scrollTo(0, 0);
+  }
+
+  function selected(dimension) {
+    const items = DIMENSIONS[dimension].items();
+    return items.find((item) => DIMENSIONS[dimension].key(item) === state.pages[dimension]) || items[0];
+  }
+
+  function renderHeader(page, resetScroll) {
+    byId('views').replaceChildren(...Object.keys(VIEWS).map((view) =>
+      tab(VIEWS[view].label, view === state.view, null, () => { state.view = view; update(true); })));
+    const dimension = DIMENSIONS[state.view];
+    byId('pages').replaceChildren(...dimension.items().map((item) =>
+      tab(dimension.tab(item), item === page, dimension.title(item), () => {
+        state.pages[state.view] = dimension.key(item);
+        update(true);
+      })));
+    const current = byId('pages').querySelector('[aria-selected="true"]');
+    if (current && resetScroll) current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    byId('orientation').value = state.orientation;
+    byId('scale').value = state.scale;
+    byId('zoom').value = state.zoom;
+    byId('zoom-value').textContent = state.scale === 'fit' ? boxSize() + ' px' : state.zoom + ' %';
+    byId('summary').textContent = revisions.length + (revisions.length === 1 ? ' revision' : ' revisions') +
+      ', indexed ' + formatDate(data.generated);
+    renderRevisionMenu();
+  }
+
+  function renderRevisionMenu() {
+    const shown = revisions.filter((revision) => !state.hidden.has(revision.key)).length;
+    byId('revisions-summary').textContent = 'Revisions ' + shown + '/' + revisions.length + ' ▾';
+    const all = el('button', { type: 'button' }, 'All');
+    all.addEventListener('click', () => { state.hidden.clear(); update(false); });
+    const newest = el('button', { type: 'button' }, 'Newest two');
+    newest.addEventListener('click', () => {
+      state.hidden = new Set(revisions.slice(2).map((revision) => revision.key));
+      update(false);
+    });
+    const choices = revisions.map((revision) => {
+      const box = el('input', { type: 'checkbox', checked: !state.hidden.has(revision.key) });
+      box.addEventListener('change', () => {
+        if (box.checked) state.hidden.delete(revision.key);
+        else state.hidden.add(revision.key);
+        update(false);
+      });
+      return el('label', {}, box, el('span', { class: 'hash' }, revision.short), ' ', revision.subject, dirtyBadge(revision));
+    });
+    byId('revisions-menu').replaceChildren(el('div', { class: 'actions' }, all, newest), ...choices);
+  }
+
+  function renderGrid(page) {
+    if (open) closeViewer();
+    matrix = [];
+    const view = VIEWS[state.view];
+    const rows = page ? DIMENSIONS[view.rows].items() : [];
+    const cols = page ? DIMENSIONS[view.cols].items() : [];
+    if (rows.length === 0 || cols.length === 0) {
+      main.replaceChildren(el('p', { class: 'empty' }, 'Nothing to show. Choose a revision or another orientation.'));
+      return;
+    }
+    const grid = el('div', { class: 'grid' });
+    grid.style.gridTemplateColumns = 'auto repeat(' + cols.length + ', max-content)';
+    grid.append(el('div', { class: 'cell corner' }));
+    for (const col of cols) grid.append(headCell('colhead', view.cols, col));
+    rows.forEach((row, r) => {
+      grid.append(headCell('rowhead', view.rows, row));
+      matrix.push(cols.map((col, c) => {
+        const at = { [state.view]: page, [view.rows]: row, [view.cols]: col };
+        const shot = shots.get(at.revision.key + '|' + at.scene + '|' + at.size.id) || null;
+        grid.append(shotCell(shot, at.size, r, c));
+        return shot && { shot: shot, size: at.size };
+      }));
+    });
+    main.replaceChildren(grid);
+  }
+
+  /** A row or column head; a click opens the tab of its item. */
+  function headCell(kind, dimension, item) {
+    const cell = el('div', { class: 'cell head ' + kind, title: 'Show this ' + NOUNS[dimension] + ' on its own tab' },
+      DIMENSIONS[dimension].head(item));
+    cell.addEventListener('click', () => {
+      state.view = dimension;
+      state.pages[dimension] = DIMENSIONS[dimension].key(item);
+      update(true);
+    });
+    return cell;
+  }
+
+  function shotCell(shot, size, r, c) {
+    const [width, height] = displaySize(size);
+    if (!shot) return el('div', { class: 'cell' }, placeholder(width, height, 'not rendered'));
+    // loading comes before src, so the browser loads only the pictures on the screen.
+    const image = el('img', {
+      class: 'shot', loading: 'lazy', decoding: 'async', width: width, height: height,
+      alt: human(shot.scene) + ', ' + size.label + ' ' + size.id, src: source(shot, width),
+    });
+    image.addEventListener('click', () => openViewer(r, c));
+    image.addEventListener('error', () => image.replaceWith(placeholder(width, height, 'file missing')));
+    return el('div', { class: 'cell' }, image);
+  }
+
+  function placeholder(width, height, text) {
+    const box = el('div', { class: 'missing' }, text);
+    box.style.width = width + 'px';
+    box.style.height = height + 'px';
+    return box;
+  }
+
+  /** True size shows every dp as zoom % of a CSS pixel; fit puts every picture into the same square box. */
+  function displaySize(size) {
+    const scale = state.scale === 'fit' ? boxSize() / Math.max(size.width, size.height) : state.zoom / 100;
+    return [Math.max(1, Math.round(size.width * scale)), Math.max(1, Math.round(size.height * scale))];
+  }
+
+  function boxSize() {
+    return state.zoom * 8;
+  }
+
+  /** The small copy is enough while it has as many pixels as the screen shows. */
+  function source(shot, width) {
+    const needed = width * (window.devicePixelRatio || 1);
+    const thumb = shot.thumb && shot.thumbPixels && shot.thumbPixels[0] >= needed * 0.9;
+    return url(shot.revision, thumb ? shot.thumb : shot.image);
+  }
+
+  /** The render time in the query makes the browser load a new render of the same revision. */
+  function url(revision, file) {
+    const path = [revision.id].concat(file.split('/')).map(encodeURIComponent).join('/');
+    return ROOT + path + '?v=' + encodeURIComponent(revision.rendered);
+  }
+
+  function openViewer(r, c) {
+    open = { r: r, c: c };
+    byId('viewer').hidden = false;
+    showShot();
+  }
+
+  function closeViewer() {
+    byId('viewer').hidden = true;
+    open = null;
+  }
+
+  /** Moves to the next picture in a direction and skips missing pictures. */
+  function move(dr, dc) {
+    let r = open.r;
+    let c = open.c;
+    for (;;) {
+      r += dr;
+      c += dc;
+      if (r < 0 || r >= matrix.length || c < 0 || c >= matrix[r].length) return;
+      if (matrix[r][c]) {
+        open = { r: r, c: c };
+        showShot();
+        return;
+      }
+    }
+  }
+
+  function showShot() {
+    const item = matrix[open.r][open.c];
+    const shot = item.shot;
+    const size = item.size;
+    const revision = shot.revision;
+    const image = byId('viewer-image');
+    image.src = url(revision, shot.image);
+    image.alt = human(shot.scene) + ', ' + size.label;
+    // Zoomed, one pixel of the picture covers one pixel of the screen.
+    image.style.width = fit ? '' : shot.pixels[0] / (window.devicePixelRatio || 1) + 'px';
+    byId('viewer-stage').classList.toggle('fit', fit);
+    byId('viewer-title').textContent = human(shot.scene) + ' · ' + size.label + ' · ' + size.width + ' × ' + size.height +
+      ' dp · ' + shot.pixels[0] + ' × ' + shot.pixels[1] + ' px';
+    byId('viewer-revision').textContent = revision.short + (revision.dirty ? ' (uncommitted)' : '') + ' · ' +
+      revision.subject + ' · ' + revisionDate(revision);
+    byId('viewer-file').href = image.src;
+    // Load the neighbors, so the arrow keys flip without a wait.
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const next = (matrix[open.r + dr] || [])[open.c + dc];
+      if (next) new Image().src = url(next.shot.revision, next.shot.image);
+    }
+  }
+
+  function bindControls() {
+    byId('orientation').addEventListener('change', (event) => { state.orientation = event.target.value; update(true); });
+    byId('scale').addEventListener('change', (event) => { state.scale = event.target.value; update(false); });
+    byId('zoom').addEventListener('input', (event) => { state.zoom = Number(event.target.value); update(false); });
+    // A click outside the revision menu closes it.
+    document.addEventListener('click', (event) => {
+      const menu = byId('revisions');
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    });
+    window.addEventListener('hashchange', () => {
+      if (location.hash.slice(1) === written) return;
+      state = readHash();
+      update(true);
+    });
+    byId('viewer-close').addEventListener('click', closeViewer);
+    byId('viewer-stage').addEventListener('click', (event) => { if (event.target === event.currentTarget) closeViewer(); });
+    byId('viewer-image').addEventListener('click', () => { fit = !fit; showShot(); });
+    document.addEventListener('keydown', (event) => {
+      if (!open) return;
+      const step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[event.key];
+      if (step) move(step[0], step[1]);
+      else if (event.key === 'Escape') closeViewer();
+      else if (event.key === ' ') { fit = !fit; showShot(); }
+      else return;
+      event.preventDefault();
+    });
+  }
+
+  function readHash() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const zoom = Number(params.get('zoom'));
+    const view = params.get('view');
+    return {
+      view: Object.prototype.hasOwnProperty.call(VIEWS, view) ? view : 'revision',
+      pages: { revision: params.get('revision') || '', scene: params.get('scene') || '', size: params.get('size') || '' },
+      orientation: ORIENTATIONS.includes(params.get('orientation')) ? params.get('orientation') : 'all',
+      scale: params.get('scale') === 'fit' ? 'fit' : 'real',
+      zoom: zoom >= 10 && zoom <= 100 ? zoom : DEFAULT_ZOOM,
+      hidden: new Set((params.get('hide') || '').split(',').filter(Boolean)),
+    };
+  }
+
+  /** Keeps the state in the address, so a reload or a bookmark shows the same grid. */
+  function writeHash() {
+    const params = new URLSearchParams({ view: state.view });
+    for (const dimension of Object.keys(state.pages)) {
+      if (state.pages[dimension]) params.set(dimension, state.pages[dimension]);
+    }
+    if (state.orientation !== 'all') params.set('orientation', state.orientation);
+    if (state.scale !== 'real') params.set('scale', state.scale);
+    if (state.zoom !== DEFAULT_ZOOM) params.set('zoom', String(state.zoom));
+    if (state.hidden.size) params.set('hide', Array.from(state.hidden).join(','));
+    written = params.toString();
+    // location.replace changes only the fragment, works on file:// pages, and adds no history entry.
+    if (location.hash.slice(1) !== written) location.replace('#' + written);
+  }
+
+  function showEmpty() {
+    byId('controls').hidden = true;
+    main.replaceChildren(el('div', { class: 'empty' },
+      el('h2', {}, 'No renders yet'),
+      el('p', {}, 'Run this command in the project folder, and then reload this page:'),
+      el('pre', {}, el('code', {}, 'python3 scripts/render-layouts.py')),
+      el('p', { class: 'sub' }, 'The script writes the renders and captures/layouts/index.js, which this page reads.')));
+  }
+
+  function tab(label, isSelected, title, onClick) {
+    const button = el('button', { type: 'button', class: 'tab', 'aria-selected': String(isSelected), title: title }, label);
+    button.addEventListener('click', onClick);
+    return button;
+  }
+
+  function dirtyBadge(revision) {
+    return revision.dirty ? el('span', { class: 'badge' }, 'uncommitted') : null;
+  }
+
+  function revisionDate(revision) {
+    const when = revision.dirty ? 'rendered ' + formatDate(revision.rendered) : formatDate(revision.date);
+    return revision.branch && revision.branch !== 'HEAD' ? when + ' · ' + revision.branch : when;
+  }
+
+  function formatDate(iso) {
+    const date = new Date(iso);
+    return isNaN(date.getTime()) ? String(iso) : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function human(id) {
+    const words = id.replace(/-/g, ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  function orientation(size) {
+    return size.width <= size.height ? 'portrait' : 'landscape';
+  }
+
+  /** Portrait sizes first, then landscape; inside each group from the smallest to the biggest. */
+  function bySize(a, b) {
+    const rank = (size) => (orientation(size) === 'portrait' ? 0 : 1);
+    return rank(a) - rank(b) ||
+      Math.min(a.width, a.height) - Math.min(b.width, b.height) ||
+      Math.max(a.width, a.height) - Math.max(b.width, b.height);
+  }
+
+  function unique(list, key) {
+    const seen = new Map();
+    for (const item of list) if (!seen.has(key(item))) seen.set(key(item), item);
+    return Array.from(seen.values());
+  }
+
+  function el(tag, attributes, ...children) {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes || {})) {
+      if (value === false || value === null || value === undefined) continue;
+      node.setAttribute(name, value === true ? '' : String(value));
+    }
+    for (const child of children.flat(Infinity)) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(typeof child === 'object' ? child : String(child));
+    }
+    return node;
+  }
+})();
+</script>
+</body>
+</html>

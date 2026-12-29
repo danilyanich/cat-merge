@@ -89,6 +89,7 @@ The Kotlin sources live under
 | [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameScreenPreviews`, `CatAnimations`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `Particles`, `EffectsRenderer`, `CatMood`, `Overlays`, `GameIcons` | The screen | Yes |
 | [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatLook`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings | Compose graphics only |
 | [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color` | The fixed colors | Yes |
+| [`ui/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/) | `LayoutPreviews` | Every screen at every size, for the layout renders | Compose previews only |
 | [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundDirector`, `SoundPlayer`, `SoundCache`, `SoundSynth`, `MusicSynth`, `MusicPlayer` | Sound | `SoundPlayer` and `MusicPlayer` |
 | [`data/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/data/) | `GameStore` | Saving | Only `PreferencesGameStore` |
 | (root) | [`MainActivity`](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt) | The entry point | Yes |
@@ -399,6 +400,9 @@ sets the visible part of the world: the box with its walls and flaps, plus the d
 the world, y points up. On the screen, y points down, so `toScreenY` flips it
 ([StageLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt)).
 
+The layout renders show every screen at every size side by side (see
+[Everyday tasks](#12-everyday-tasks)). Render them before and after a layout change.
+
 ### The layers
 
 The screen has four layers, from back to front:
@@ -671,6 +675,7 @@ with rounded numbers:
 | Android Gradle Plugin | 9.5.3 | Builds the APK, with Kotlin support built in |
 | Kotlin | 2.5.0 | The language; it comes with the Compose compiler plugin |
 | Android CLI (`android`) | 1.1 | Installs SDK packages, renders previews, analyzes APKs |
+| Python 3 | 3.7 or newer | Runs the scripts in [`scripts/`](../scripts/): the link check and the layout renders; the build does not need it |
 | Android SDK | platform 37.2, build-tools 36.0.0, platform-tools | Compiles the app; its `adb` tool talks to the tablet |
 | ffmpeg | 9.1 | Only needed to process the meow recordings again; the build does not need it |
 | GitHub CLI (`gh`) | 2.107 | Only needed to publish a release on GitHub; the build does not need it |
@@ -737,8 +742,8 @@ Every test uses a fixed seed.
 [`TestHelpers.kt`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/TestHelpers.kt) adds
 `advance` and `advanceUntil`, which run physics steps without a screen.
 
-The project has no instrumented tests on the device. The previews and manual checks on the tablet
-cover the screen.
+The project has no instrumented tests on the device. The previews, the layout renders, and manual
+checks on the tablet cover the screen.
 
 ## 12. Everyday tasks
 
@@ -838,6 +843,61 @@ android preview render --fqn=io.github.danilyanich.catmerge.ui.art.CatGalleryKt.
 | `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatGalleryPreview` | Every cat with every face |
 | `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatLineupPreview` | Every cat at its true relative size |
 | `io.github.danilyanich.catmerge.ui.art.LauncherIconPreviewKt.LauncherIconPreview` | The launcher icon under round and square masks |
+| `io.github.danilyanich.catmerge.ui.LayoutPreviewsKt.LayoutMenu` and the other `Layout` functions | Every screen at every size (see the next task) |
+
+**Render every screen at every size:**
+
+```sh
+python3 scripts/render-layouts.py
+```
+
+The script renders the previews in
+[`LayoutPreviews.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/LayoutPreviews.kt):
+8 screens at 14 sizes, in about 25 seconds. The screens are the menu, the gallery, the game, the
+warning, the pause card with and without a round, and the game-over card with and without a new best
+score. The sizes are 7 screens, each in portrait and in landscape:
+
+| Size | dp | Pixels per dp |
+|---|---|---|
+| Small phone | 320 × 568 | 2 |
+| Compact phone | 360 × 640 | 2 |
+| Galaxy S25 | 360 × 780 | 3, like the phone |
+| Large phone | 412 × 915 | 2 |
+| Small tablet | 600 × 960 | 2 |
+| Foldable | 750 × 832 | 2 |
+| Idea Tab Plus | 941 × 1506 | 1.7, like the tablet |
+
+The renders of each commit go into their own folder in `captures/layouts/`. The folder name holds
+the short hash and the subject of the commit, for example
+`75a750e-build-release-raise-the-version-to-1.1/`. If the working tree has uncommitted changes, then
+the folder name ends with `-dirty`, and the next such render replaces that folder. One render needs
+about 40 MB. Git ignores `captures/` ([.gitignore](../.gitignore)). The folder survives
+`./gradlew clean`.
+
+Open [`scripts/layouts.html`](../scripts/layouts.html) in a browser. It needs no server. The page
+reads `captures/layouts/index.js`, which the script writes, so the page does not change with the
+renders:
+
+| Tab | Rows | Columns |
+|---|---|---|
+| By revision | The screens of one revision | The sizes |
+| By screen | The revisions | The sizes |
+| By size | The revisions | The screens |
+
+- The orientation filter, the scale (true size or one box for every picture), and the zoom change
+  the grid. The revision menu hides revisions.
+- A click on a row head or a column head opens the tab of that row or column.
+- A click on a picture shows it at full size. The arrow keys move through the grid, so in the
+  screen and size tabs, the up and down arrows flip between revisions. Space shows one picture pixel
+  per screen pixel.
+- The address keeps the view, so a reload or a bookmark shows the same grid.
+
+`python3 scripts/render-layouts.py --index` only rebuilds the index, for example after you delete a
+folder in `captures/layouts/`.
+
+To add a screen, add a function with the `@LayoutSizes` annotation to `LayoutPreviews.kt`. Its name
+must start with `Layout`. To add a size, add a `@Preview` to `LayoutSizes`. Its name must end with
+the size in dp, like `Galaxy S25 360x780`. The page shows new screens and sizes without changes.
 
 **Look at the tablet:**
 
