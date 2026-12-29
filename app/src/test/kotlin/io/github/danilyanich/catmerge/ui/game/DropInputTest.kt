@@ -6,7 +6,7 @@ import org.junit.Test
 class DropInputTest {
   private val input = DropInput(PixelRect(10f, 20f, 90f, 100f))
 
-  @Test fun onlyStageTapsDrop() {
+  @Test fun onlyTapsInTheAreaDrop() {
     input.down(1, 40f, 10f)
     assertFalse(input.release(1, false))
     input.down(2, 40f, 30f)

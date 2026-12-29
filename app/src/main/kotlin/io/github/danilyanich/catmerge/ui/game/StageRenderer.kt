@@ -16,7 +16,8 @@ import kotlin.math.sin
 
 /**
  * Draws everything that moves: the dropper, the cats with their faces and squash, the yarn line, and
- * the particles. The room and the box draw in their own layer.
+ * the particles. The room and the box draw in their own layer. At the end of a round, the dropper
+ * stays empty, because no cat waits for a drop anymore.
  */
 internal fun DrawScope.drawStage(
   engine: GameState,
@@ -26,7 +27,9 @@ internal fun DrawScope.drawStage(
   textMeasurer: TextMeasurer,
   paths: StagePaths,
 ) {
-  engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat(), paths.guide) }
+  if (!engine.isGameOver) {
+    engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat(), paths.guide) }
+  }
   val alpha = engine.interpolation
   for (cat in engine.cats) {
     val face = animations.face(cat.id)

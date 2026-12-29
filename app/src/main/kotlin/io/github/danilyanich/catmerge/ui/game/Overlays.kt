@@ -59,6 +59,7 @@ import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.ButtonCardboard
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
 import io.github.danilyanich.catmerge.ui.theme.Ink
+import io.github.danilyanich.catmerge.ui.theme.numberHeight
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
 import io.github.danilyanich.catmerge.ui.theme.WarningRed
 import io.github.danilyanich.catmerge.ui.theme.Yarn
@@ -175,9 +176,6 @@ internal fun ScoreNumber(score: Int, size: TextUnit, modifier: Modifier = Modifi
     autoSize = TextAutoSize.StepBased(minFontSize = MIN_NUMBER_SIZE, maxFontSize = size, stepSize = 0.5.sp),
   )
 }
-
-/** The height of one line of digits of [size] at the normal font size, with a little room to spare. */
-internal fun numberHeight(size: TextUnit): Dp = (size.value * NUMBER_LINE_HEIGHT).dp
 
 /** A crown with the best score next to it. */
 @Composable
@@ -326,9 +324,6 @@ private fun Card(content: @Composable () -> Unit) {
 
 private const val PLAY_AGAIN_DELAY_MILLIS = 1200L
 private const val CONFIRM_WINDOW_MILLIS = 3000L
-
-/** One line of digits is about 1.17 times as tall as the font size. */
-private const val NUMBER_LINE_HEIGHT = 1.2f
 
 /** A number never shrinks below this size; at this size even 9 digits fit on the smallest phone. */
 private val MIN_NUMBER_SIZE = 6.sp

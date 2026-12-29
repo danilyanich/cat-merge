@@ -51,8 +51,8 @@ Two lions do not make a bigger cat. Instead, they leave the box together, and th
 
 More rules:
 
-- The newest finger that starts on the stage moves the dropper. Its release drops the cat.
-  A cancelled touch or a touch that starts on a side panel or above the stage drops nothing.
+- The newest finger that starts below the top bar moves the dropper. Its release drops the cat.
+  A cancelled touch or a touch that starts on the top bar drops nothing.
 - The next cat appears in the dropper 0.5 seconds after a drop.
 - The dropper spreads the cats evenly: the chance of a cat grows with every drop since it last came.
   It also helps a little: a cat that can land on an equal cat comes more often, and big cats come less
@@ -62,8 +62,8 @@ More rules:
 - A freshly dropped cat does not count for the yarn line during its first second. A cat that falls
   past the yarn line therefore does not start the warning.
 - During the warning, the yarn line glows and turns red, and every cat looks worried.
-- When the game ends, every cat falls asleep. A card shows the biggest cat, the score, and the best
-  score.
+- When the game ends, every cat falls asleep, and the dropper and the next-cat bubble empty. A card
+  shows the biggest cat, the score, and the best score.
 
 The screens show numbers but no words. Every button is a picture, because the player is a child.
 
@@ -179,8 +179,11 @@ Code: [GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/g
 [GameViewModel.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt)
 
 **Step 2: the finger touches the screen.** The touch handler of the stage waits for a touch. If the
-game is not running, then it ignores the touch. Otherwise, it converts the finger position from
-pixels into world units and aims the dropper. `GameEngine.aim` keeps the held cat between the walls.
+game is not running, then it ignores the touch. `DropInput` accepts a touch that starts anywhere
+below the top bar, also in the empty band above the box
+([DropInput.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/DropInput.kt)). The
+handler converts the finger position from pixels into world units and aims the dropper.
+`GameEngine.aim` keeps the held cat between the walls.
 
 Code: [GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt),
 [StageLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt),
@@ -387,13 +390,41 @@ positions and contacts. JBox2D 2.2.1.1 is a pure-Java version of Box2D.
 
 `StageLayout`
 ([StageLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt))
-maps world units to pixels. `compute` tries two arrangements and keeps the one with the bigger
-stage:
+maps world units to pixels and places the game screen in one portrait column:
 
-- **Top:** the whole HUD above the stage. The game runs in portrait, so it normally uses this
-  arrangement.
-- **Sides:** the score on the left; the next cat and the pause button on the right. Only a window that
-  is wider than tall uses this arrangement, for example in split screen.
+- **The safe area.** The room fills the whole screen, but the column keeps clear of a camera
+  cutout, like the hole at the top of the Galaxy S25 (`WindowInsets.displayCutout`).
+- **The column.** The column is as wide as the safe area. A window wider than tall, for example in
+  split screen, gets a square column in the middle.
+- **The top bar** sits one margin below the top of the column. Its height comes from its tallest part:
+  the next-cat bubble, or the score with the best score below it.
+- **The stage** sits one margin above the bottom. It grows until it meets the margins at the sides
+  or comes one gap close to the top bar.
+- **The drop area** is everything below the top bar. On a tall phone, a band of wall stays free
+  above the stage; a touch there aims and drops too.
+- **The card area** is the space below the top bar, inside the margins. The pause card and the
+  game-over card stay there, so they never hide the score.
+
+`Sizes`
+([Sizes.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/Sizes.kt)) holds every
+size of the screens in two sets: `Compact` fits a phone that is 320 dp wide, and `Regular` is the
+tablet. A screen at least 480 dp wide and 900 dp tall uses `Regular`. A shorter screen uses `Compact`,
+because the smaller top bar leaves more height for the stage.
+
+| Size | Compact | Regular |
+|---|---|---|
+| Margin from the screen edge | 12 dp | 16 dp |
+| Gap below the top bar | 8 dp | 16 dp |
+| Score in the top bar | 48 sp | 72 sp |
+| Crown of the best score | 28 dp | 40 dp |
+| Next-cat bubble | 72 dp | 120 dp |
+| Pause button | 56 dp | 72 dp |
+| Gap between the parts of the top bar | 12 dp | 24 dp |
+
+Every part of the top bar except the numbers keeps its size, and the numbers shrink into the rest of
+the row. So a long score never pushes the pause button away. During a pause, the pause button
+leaves, and at the end of a round, the next-cat bubble leaves too. Their places stay empty, so
+nothing else moves.
 
 The stage always keeps its shape. `WorldFrame.of`
 ([StageLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt))
@@ -731,7 +762,7 @@ the Mac in seconds.
 | Suite | Tests | What it checks |
 |---|---|---|
 | `GalleryLayoutTest` | 1 | Portrait and landscape grid fit |
-| `DropInputTest` | 3 | Stage bounds, resting fingers, cancellation |
+| `DropInputTest` | 3 | The drop area, resting fingers, cancellation |
 | `PettingTest` | 2 | Taps, strokes, hearts and release |
 | `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
 | `MusicTest` | 3 | Cache, loop seam, headroom, layer selection, fades and wrap |
@@ -744,7 +775,7 @@ the Mac in seconds.
 | [`DropperTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/DropperTest.kt) | 8 | Independent picks follow the shares; a zero share never comes up; every fairness keeps the mix and cuts repeats; counters; the aid's matches, crowding, and fallback; a restart resets the counters; the first contact |
 | [`SavedGameTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/SavedGameTest.kt) | 8 | A restored game equals the original, with the dropper counters, and keeps playing; the save survives JSON; every save names its version; a save without a version counts as version 1; a save without counters starts fresh counters; each version loads only its own saves; bad data is rejected |
 | [`GameViewModelTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModelTest.kt) | 13 | Discovery, navigation, autosave and restore, records, sound, music modes, drops only during play |
-| [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 4 | Landscape, portrait, the stage shape, the conversions |
+| [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 8 | The top bar at the top and the stage at the bottom, the growth of the stage, the tablet box of 758 dp, a wide window, the camera cutout, the drop area and the card area, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 9 | The faces, blink deadlines, the pop, and the squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 5 | Paused blinking, the merge burst, the lion confetti, the landing dust, the "z" letters |
 | [`SoundSynthTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundSynthTest.kt) | 6 | Energy above 700 Hz, length, loudness, clipping, silent ends, repeatability, WAV header, meow speeds |
@@ -1078,7 +1109,7 @@ version 1, and each version loads only its own saves.
 | Interpolation | Drawing a cat between its last two step positions |
 | Event | A record of something that happened, for example `Merged` |
 | Sprite | A cached bitmap of a cat's body |
-| HUD | The score, the best score, the next cat, and the pause button |
+| HUD | The top bar: the score, the best score, the next cat, and the pause button |
 | Scrim | The dark layer behind a card; it blocks every touch |
 | Seed | The starting value for the random numbers |
 | R8 | The tool that shrinks and optimizes the release code |

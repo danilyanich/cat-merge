@@ -3,11 +3,12 @@ package io.github.danilyanich.catmerge.ui.game
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -27,11 +28,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.danilyanich.catmerge.game.CatTier
@@ -43,6 +44,7 @@ import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
 import io.github.danilyanich.catmerge.ui.menu.MenuScreen
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
+import io.github.danilyanich.catmerge.ui.theme.Sizes
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -161,16 +163,20 @@ internal fun GameScreenContent(
     val density = LocalDensity.current
     val width = constraints.maxWidth.toFloat()
     val height = constraints.maxHeight.toFloat()
+    // The room fills the whole screen, but the top bar and the box keep clear of a camera cutout.
+    val safe = safeArea(width, height)
+    val sizes = with(density) { Sizes.of(safe.width.toDp(), safe.height.toDp()) }
     val layout =
-      remember(width, height, density, engine.config) {
+      remember(width, height, safe, sizes, density, engine.config) {
         with(density) {
           StageLayout.compute(
             width = width,
             height = height,
+            safe = safe,
             frame = WorldFrame.of(engine.config),
-            padding = 16.dp.toPx(),
-            minSidePanel = 200.dp.toPx(),
-            minTopPanel = 150.dp.toPx(),
+            margin = sizes.margin.toPx(),
+            gap = sizes.gap.toPx(),
+            hudHeight = sizes.hudHeight.toPx(),
           )
         }
       }
@@ -184,7 +190,7 @@ internal fun GameScreenContent(
     Canvas(
       Modifier.fillMaxSize().pointerInput(layout, state.screen) {
         if (state.screen != Screen.Playing) return@pointerInput
-        val input = DropInput(layout.stage)
+        val input = DropInput(layout.dropArea)
         awaitPointerEventScope {
           while (true) {
             val changes = awaitPointerEvent().changes
@@ -206,7 +212,7 @@ internal fun GameScreenContent(
       drawStage(engine, layout, sprites, animations, textMeasurer, paths)
     }
 
-    Hud(layout, state, actions)
+    Hud(layout, sizes, state, actions)
 
     when (state.screen) {
       Screen.Paused ->
@@ -236,54 +242,50 @@ internal fun GameScreenContent(
   }
 }
 
+/**
+ * The top bar: the score with the best score below it, then the next cat and the pause button. The
+ * next cat and the pause button keep their sizes, and the numbers shrink into the rest of the row.
+ * The pause button shows only during play, and the next cat leaves at the end of a round; their
+ * places stay, so nothing else moves.
+ */
 @Composable
-private fun Hud(layout: StageLayout, state: HudState, actions: GameActions) {
+private fun Hud(layout: StageLayout, sizes: Sizes, state: HudState, actions: GameActions) {
   val best = maxOf(state.bestScore, state.score)
-  val showPause = state.screen == Screen.Playing
-  when (layout.hud) {
-    HudPlacement.Sides -> {
-      val (left, right) = layout.hudAreas
-      Column(Modifier.place(left), horizontalAlignment = Alignment.CenterHorizontally) {
-        ScoreText(state.score)
-        BestScore(best, size = 40.dp, pop = state.crownPop)
-      }
-      Box(Modifier.place(right)) {
-        NextBubble(state.nextTier, Modifier.align(Alignment.TopCenter))
-        if (showPause) PauseButton(actions.onPause, Modifier.align(Alignment.BottomEnd))
-      }
+  Row(Modifier.place(layout.hud), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+      ScoreNumber(state.score, sizes.score)
+      BestScore(best, size = sizes.crown, pop = state.crownPop)
     }
-    HudPlacement.Top -> {
-      Row(Modifier.place(layout.hudAreas.single()), verticalAlignment = Alignment.CenterVertically) {
-        Column {
-          ScoreText(state.score)
-          BestScore(best, size = 40.dp, pop = state.crownPop)
-        }
-        Spacer(Modifier.weight(1f))
-        NextBubble(state.nextTier)
-        Spacer(Modifier.width(24.dp))
-        if (showPause) PauseButton(actions.onPause) else Spacer(Modifier.size(PauseButtonSize))
-      }
+    Spacer(Modifier.width(sizes.hudGap))
+    if (state.screen == Screen.GameOver) Spacer(Modifier.size(sizes.nextBubble)) else NextBubble(state.nextTier, sizes.nextBubble)
+    Spacer(Modifier.width(sizes.hudGap))
+    if (state.screen == Screen.Playing) {
+      RoundIconButton(GameIcon.Pause, actions.onPause, sizes.pauseButton, Ink.copy(alpha = 0.7f), Color.White)
+    } else {
+      Spacer(Modifier.size(sizes.pauseButton))
     }
   }
 }
 
+/** The window without the camera cutout, in pixels. */
 @Composable
-private fun ScoreText(score: Int) {
-  ScoreNumber(score, 72.sp)
+private fun safeArea(width: Float, height: Float): PixelRect {
+  val density = LocalDensity.current
+  val direction = LocalLayoutDirection.current
+  val cutout = WindowInsets.displayCutout
+  return PixelRect(
+    left = cutout.getLeft(density, direction).toFloat(),
+    top = cutout.getTop(density).toFloat(),
+    right = width - cutout.getRight(density, direction),
+    bottom = height - cutout.getBottom(density),
+  )
 }
-
-@Composable
-private fun PauseButton(onPause: () -> Unit, modifier: Modifier = Modifier) {
-  RoundIconButton(GameIcon.Pause, onPause, size = PauseButtonSize, background = Ink.copy(alpha = 0.7f), tint = Color.White, modifier = modifier)
-}
-
-private val PauseButtonSize = 72.dp
 
 /** A round window that shows the cat that comes after the held cat. */
 @Composable
-private fun NextBubble(tier: CatTier, modifier: Modifier = Modifier) {
+private fun NextBubble(tier: CatTier, diameter: Dp) {
   val sprites = remember { CatSprites() }
-  Canvas(modifier.size(120.dp).background(Color.White.copy(alpha = 0.6f), CircleShape)) {
+  Canvas(Modifier.size(diameter).background(Color.White.copy(alpha = 0.6f), CircleShape)) {
     // Every cat stays big enough to recognize; bigger levels still look a bit bigger.
     val growth = (tier.level - 1f) / (CatTier.SPAWNABLE.size - 1)
     val radius = size.minDimension * 0.27f * (0.78f + 0.22f * growth)

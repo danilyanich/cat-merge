@@ -48,17 +48,8 @@ internal data class WorldFrame(val left: Float, val right: Float, val bottom: Fl
 }
 
 /**
- * Where the score and the next cat go: above the stage in portrait, or beside it in a window that is
- * wider than tall, for example in split screen.
- */
-internal enum class HudPlacement {
-  Sides,
-  Top,
-}
-
-/**
- * Maps world units to screen pixels and places the HUD. The stage keeps its shape on every screen;
- * the HUD takes the space that is left.
+ * Maps world units to screen pixels and places the parts of the game screen in one portrait column:
+ * the top bar at the top, and the stage at the bottom. The stage keeps its shape on every screen.
  */
 internal class StageLayout
 private constructor(
@@ -68,9 +59,12 @@ private constructor(
   /** Screen position of the top-left corner of [frame]. */
   val stageLeft: Float,
   val stageTop: Float,
-  val hud: HudPlacement,
-  /** Free areas for the HUD: the left and the right panel for [HudPlacement.Sides], one top panel otherwise. */
-  val hudAreas: List<PixelRect>,
+  /** The top bar with the score, the next cat, and the pause button. */
+  val hud: PixelRect,
+  /** A touch here aims and drops the cat: everything below the top bar. */
+  val dropArea: PixelRect,
+  /** The space for the pause card and the game-over card: below the top bar, inside the margins. */
+  val cardArea: PixelRect,
 ) {
 
   val stage: PixelRect
@@ -86,54 +80,36 @@ private constructor(
 
   companion object {
     /**
-     * Picks the arrangement that shows the stage biggest while the HUD keeps at least [minSidePanel]
-     * of width beside the stage or [minTopPanel] of height above it. All sizes are in pixels.
+     * Lays out a window of [width] by [height]. The column is as wide as the [safe] part of the window,
+     * the part that no camera cutout covers. A window wider than tall gets a square column in the
+     * middle. The top bar is [hudHeight] tall and sits [margin] below the top of the column. The stage
+     * sits [margin] above the bottom, and it grows until it meets the margins at the sides or comes
+     * [gap] close to the top bar. All sizes are in pixels.
      */
     fun compute(
       width: Float,
       height: Float,
+      safe: PixelRect,
       frame: WorldFrame,
-      padding: Float,
-      minSidePanel: Float,
-      minTopPanel: Float,
+      margin: Float,
+      gap: Float,
+      hudHeight: Float,
     ): StageLayout {
-      val sidesScale =
-        min((width - 2 * minSidePanel - 2 * padding) / frame.width, (height - 2 * padding) / frame.height)
-      val topScale = min((width - 2 * padding) / frame.width, (height - minTopPanel - 2 * padding) / frame.height)
-
-      return if (sidesScale >= topScale) {
-        val scale = max(sidesScale, MIN_SCALE)
-        val stageWidth = frame.width * scale
-        val stageHeight = frame.height * scale
-        val left = (width - stageWidth) / 2
-        val top = (height - stageHeight) / 2
-        StageLayout(
-          frame = frame,
-          scale = scale,
-          stageLeft = left,
-          stageTop = top,
-          hud = HudPlacement.Sides,
-          hudAreas =
-            listOf(
-              PixelRect(padding, padding, left - padding, height - padding),
-              PixelRect(left + stageWidth + padding, padding, width - padding, height - padding),
-            ),
-        )
-      } else {
-        val scale = max(topScale, MIN_SCALE)
-        val stageWidth = frame.width * scale
-        val stageHeight = frame.height * scale
-        val left = (width - stageWidth) / 2
-        val top = height - padding - stageHeight
-        StageLayout(
-          frame = frame,
-          scale = scale,
-          stageLeft = left,
-          stageTop = top,
-          hud = HudPlacement.Top,
-          hudAreas = listOf(PixelRect(padding, padding, width - padding, top - padding)),
-        )
-      }
+      val column = min(safe.width, safe.height)
+      val columnLeft = safe.left + (safe.width - column) / 2
+      val hud = PixelRect(columnLeft + margin, safe.top + margin, columnLeft + column - margin, safe.top + margin + hudHeight)
+      val bottom = safe.bottom - margin
+      val scale = max(min(hud.width / frame.width, (bottom - hud.bottom - gap) / frame.height), MIN_SCALE)
+      val stageWidth = frame.width * scale
+      return StageLayout(
+        frame = frame,
+        scale = scale,
+        stageLeft = columnLeft + (column - stageWidth) / 2,
+        stageTop = bottom - frame.height * scale,
+        hud = hud,
+        dropArea = PixelRect(0f, hud.bottom, width, height),
+        cardArea = PixelRect(hud.left, hud.bottom + gap, hud.right, bottom),
+      )
     }
 
     /** Guards against zero or negative sizes, for example during the first layout pass. */
