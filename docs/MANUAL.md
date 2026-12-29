@@ -426,6 +426,15 @@ the row. So a long score never pushes the pause button away. During a pause, the
 leaves, and at the end of a round, the next-cat bubble leaves too. Their places stay empty, so
 nothing else moves.
 
+The pause card and the game-over card sit in the middle of the card area
+([Overlays.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt)).
+`pauseCardSize` and `gameOverCardSize` add up the sizes of a card from its buttons, its numbers, its
+padding, and its gaps. Every one of these sizes grows evenly from `Compact` to `Regular`, so
+`fitCard` finds the biggest blend of the two sets that fits the card area with one division per
+side. The tablet gets the regular cards; the smallest phone gets cards that fill its width or its
+height. The rays behind a new best score take no room of their own and draw behind the card
+content.
+
 The stage always keeps its shape. `WorldFrame.of`
 ([StageLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt))
 sets the visible part of the world: the box with its walls and flaps, plus the dropper above it. In
@@ -763,6 +772,7 @@ the Mac in seconds.
 |---|---|---|
 | `GalleryLayoutTest` | 1 | Portrait and landscape grid fit |
 | `DropInputTest` | 3 | The drop area, resting fingers, cancellation |
+| [`CardSizesTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CardSizesTest.kt) | 3 | The tablet keeps its cards; every card fits the smallest phone and fills it on one side; a tiny window gets the compact card |
 | `PettingTest` | 2 | Taps, strokes, hearts and release |
 | `CatCollectionTest` | 3 | Source pairs, chains, lions, and stored counts |
 | `MusicTest` | 3 | Cache, loop seam, headroom, layer selection, fades and wrap |

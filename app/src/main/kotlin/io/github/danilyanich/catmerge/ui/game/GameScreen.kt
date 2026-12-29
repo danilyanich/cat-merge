@@ -217,6 +217,7 @@ internal fun GameScreenContent(
     when (state.screen) {
       Screen.Paused ->
         PauseOverlay(
+          area = layout.cardArea,
           // Like the HUD: a running game that beats the record already counts.
           bestScore = maxOf(state.bestScore, state.score),
           soundOn = state.soundOn,
@@ -230,6 +231,7 @@ internal fun GameScreenContent(
         )
       Screen.GameOver ->
         GameOverOverlay(
+          area = layout.cardArea,
           score = state.score,
           bestScore = state.bestScore,
           isNewBest = state.isNewBest,
@@ -295,7 +297,7 @@ private fun NextBubble(tier: CatTier, diameter: Dp) {
 
 /** Places a composable exactly on a rectangle in screen pixels. */
 @Composable
-private fun Modifier.place(rect: PixelRect): Modifier {
+internal fun Modifier.place(rect: PixelRect): Modifier {
   val density = LocalDensity.current
   return with(density) {
     offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }

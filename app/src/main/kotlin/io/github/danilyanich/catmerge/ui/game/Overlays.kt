@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,20 +46,24 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.ButtonCardboard
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
 import io.github.danilyanich.catmerge.ui.theme.Ink
+import io.github.danilyanich.catmerge.ui.theme.Sizes
 import io.github.danilyanich.catmerge.ui.theme.numberHeight
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
 import io.github.danilyanich.catmerge.ui.theme.WarningRed
@@ -71,10 +76,11 @@ import kotlin.time.TimeSource
 
 /**
  * The pause screen has a play button, the best score, and smaller controls. A restart
- * needs a second tap, so a stray tap never throws a pile away.
+ * needs a second tap, so a stray tap never throws a pile away. The card sits in [area].
  */
 @Composable
 internal fun PauseOverlay(
+  area: PixelRect,
   bestScore: Int,
   soundOn: Boolean,
   musicOn: Boolean,
@@ -85,24 +91,66 @@ internal fun PauseOverlay(
   onToggleSound: () -> Unit,
   onToggleMusic: () -> Unit,
 ) {
-  Scrim {
-    Card {
-      BestScore(bestScore, size = 44.dp)
-      RoundIconButton(GameIcon.Play, onPlay, size = 168.dp, background = Yarn, tint = Color.White)
-      Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton(GameIcon.Home, onHome, 88.dp, ButtonCardboard, Color.White)
-        if (canRestart) ConfirmRestartButton(onRestart)
-        MusicButton(musicOn, onToggleMusic, 88.dp)
+  val buttons = if (canRestart) 4 else 3
+  val sizes = fitCard(area) { pauseCardSize(it, buttons) }
+  Scrim(area) {
+    Card(sizes) {
+      BestScore(bestScore, size = sizes.cardCrown)
+      RoundIconButton(GameIcon.Play, onPlay, size = sizes.primaryButton, background = Yarn, tint = Color.White)
+      Row(horizontalArrangement = Arrangement.spacedBy(sizes.buttonGap), verticalAlignment = Alignment.CenterVertically) {
+        val small = sizes.secondaryButton
+        RoundIconButton(GameIcon.Home, onHome, small, ButtonCardboard, Color.White)
+        if (canRestart) ConfirmRestartButton(onRestart, small)
+        MusicButton(musicOn, onToggleMusic, small)
         RoundIconButton(
           icon = if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
           onClick = onToggleSound,
-          size = 88.dp,
+          size = small,
           background = ButtonCardboard,
           tint = Color.White,
         )
       }
     }
   }
+}
+
+/** The pause card with [buttons] small buttons below the play button. */
+internal fun pauseCardSize(sizes: Sizes, buttons: Int): DpSize =
+  with(sizes) {
+    val row = secondaryButton * buttons + buttonGap * (buttons - 1)
+    DpSize(
+      width = maxOf(row, primaryButton) + cardPaddingX * 2,
+      height = cardPaddingY * 2 + cardCrown + primaryButton + secondaryButton + cardGap * 2,
+    )
+  }
+
+/** The game-over card, with or without the biggest cat at the top. */
+internal fun gameOverCardSize(sizes: Sizes, portrait: Boolean): DpSize =
+  with(sizes) {
+    val rows = numberHeight(finalScore) + finalCrown + primaryButton + cardGap * 2
+    DpSize(
+      width = gameOverButtonsWidth(sizes) + cardPaddingX * 2,
+      height = cardPaddingY * 2 + rows + if (portrait) this.portrait + cardGap else 0.dp,
+    )
+  }
+
+private fun gameOverButtonsWidth(sizes: Sizes): Dp = sizes.secondaryButton + sizes.buttonGap + sizes.primaryButton
+
+/**
+ * The sizes for a card in [area]: the biggest blend of [Sizes.Compact] and [Sizes.Regular] whose card
+ * fits. Every size of a card grows evenly with the blend, so one division per side finds it.
+ */
+@Composable
+private fun fitCard(area: PixelRect, card: (Sizes) -> DpSize): Sizes {
+  val room = with(LocalDensity.current) { DpSize(area.width.toDp(), area.height.toDp()) }
+  return fitCard(room, card)
+}
+
+internal fun fitCard(room: DpSize, card: (Sizes) -> DpSize): Sizes {
+  val small = card(Sizes.Compact)
+  val large = card(Sizes.Regular)
+  fun fraction(room: Dp, small: Dp, large: Dp) = if (large <= small) 1f else (room - small) / (large - small)
+  return Sizes.lerp(minOf(fraction(room.width, small.width, large.width), fraction(room.height, small.height, large.height)))
 }
 
 @Composable
@@ -114,10 +162,11 @@ internal fun MusicButton(on: Boolean, toggle: () -> Unit, size: Dp) {
 /**
  * The game-over screen: the cats sleep in the box behind it. It shows the biggest cat, the score,
  * and the best score. The play-again button appears after a moment, so frantic tapping at the end
- * of a game does not start the next one by accident.
+ * of a game does not start the next one by accident. The card sits in [area].
  */
 @Composable
 internal fun GameOverOverlay(
+  area: PixelRect,
   score: Int,
   bestScore: Int,
   isNewBest: Boolean,
@@ -132,23 +181,26 @@ internal fun GameOverOverlay(
     delay(PLAY_AGAIN_DELAY_MILLIS)
     ready = true
   }
-  Scrim {
-    Card {
+  val sizes = fitCard(area) { gameOverCardSize(it, portrait = biggestTier != null) }
+  Scrim(area) {
+    Card(sizes) {
       if (biggestTier != null) {
-        Canvas(Modifier.size(150.dp)) {
+        Canvas(Modifier.size(sizes.portrait)) {
           drawCat(sprites = null, tier = biggestTier, center = center, radius = size.minDimension * 0.33f, face = CatFace.Happy)
         }
       }
-      ScoreNumber(score, 96.sp)
-      Box(contentAlignment = Alignment.Center) {
-        if (isNewBest) SunBurst(Modifier.size(150.dp))
-        BestScore(bestScore, size = 52.dp)
+      ScoreNumber(score, sizes.finalScore)
+      // The rays of a new best score draw behind the whole card and take no room of their own.
+      Box(Modifier.zIndex(-1f), contentAlignment = Alignment.Center) {
+        if (isNewBest) SunBurst(Modifier.matchParentSize().requiredSize(sizes.finalCrown * SUN_BURST_SCALE))
+        BestScore(bestScore, size = sizes.finalCrown)
       }
-      Box(Modifier.size(292.dp, 168.dp), contentAlignment = Alignment.Center) {
+      // The buttons appear later, but their room is there from the start, so nothing jumps.
+      Box(Modifier.size(gameOverButtonsWidth(sizes), sizes.primaryButton), contentAlignment = Alignment.Center) {
         AnimatedVisibility(visible = ready, enter = fadeIn() + scaleIn(initialScale = 0.6f)) {
-          Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundIconButton(GameIcon.Home, onHome, 88.dp, ButtonCardboard, Color.White)
-            RoundIconButton(GameIcon.Restart, onPlayAgain, 168.dp, Yarn, Color.White)
+          Row(horizontalArrangement = Arrangement.spacedBy(sizes.buttonGap), verticalAlignment = Alignment.CenterVertically) {
+            RoundIconButton(GameIcon.Home, onHome, sizes.secondaryButton, ButtonCardboard, Color.White)
+            RoundIconButton(GameIcon.Restart, onPlayAgain, sizes.primaryButton, Yarn, Color.White)
           }
         }
       }
@@ -239,7 +291,7 @@ private fun Modifier.square(size: Dp) = layout { measurable, constraints ->
 
 /** The first tap arms the button (it turns red, shows a check, and wiggles); the second tap restarts. */
 @Composable
-private fun ConfirmRestartButton(onRestart: () -> Unit) {
+private fun ConfirmRestartButton(onRestart: () -> Unit, size: Dp) {
   var armed by remember { mutableStateOf(false) }
   LaunchedEffect(armed) {
     if (armed) {
@@ -258,7 +310,7 @@ private fun ConfirmRestartButton(onRestart: () -> Unit) {
   RoundIconButton(
     icon = if (armed) GameIcon.Check else GameIcon.Restart,
     onClick = { if (armed) onRestart() else armed = true },
-    size = 88.dp,
+    size = size,
     background = if (armed) WarningRed else ButtonCardboard,
     tint = Color.White,
     modifier = Modifier.graphicsLayer { rotationZ = angle?.value ?: 0f },
@@ -297,26 +349,32 @@ private fun SunBurst(modifier: Modifier) {
   }
 }
 
-/** Dims the game and swallows every touch, so nothing reaches the box underneath. */
+/**
+ * Dims the whole game and swallows every touch, so nothing reaches the box underneath. The card sits
+ * in the middle of [area], below the top bar.
+ */
 @Composable
-private fun Scrim(content: @Composable () -> Unit) {
+private fun Scrim(area: PixelRect, content: @Composable () -> Unit) {
   Box(
     Modifier.fillMaxSize()
       .background(Ink.copy(alpha = 0.35f))
       .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
-    contentAlignment = Alignment.Center,
   ) {
-    content()
+    Box(Modifier.place(area), contentAlignment = Alignment.Center) {
+      content()
+    }
   }
 }
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
-  val shape = RoundedCornerShape(40.dp)
+private fun Card(sizes: Sizes, content: @Composable () -> Unit) {
+  val shape = RoundedCornerShape(sizes.cardCorner)
   Column(
-    Modifier.background(RoomWall, shape).border(6.dp, Cardboard, shape).padding(horizontal = 56.dp, vertical = 40.dp),
+    Modifier.background(RoomWall, shape)
+      .border(sizes.cardBorder, Cardboard, shape)
+      .padding(horizontal = sizes.cardPaddingX, vertical = sizes.cardPaddingY),
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(28.dp),
+    verticalArrangement = Arrangement.spacedBy(sizes.cardGap),
   ) {
     content()
   }
@@ -324,6 +382,9 @@ private fun Card(content: @Composable () -> Unit) {
 
 private const val PLAY_AGAIN_DELAY_MILLIS = 1200L
 private const val CONFIRM_WINDOW_MILLIS = 3000L
+
+/** The rays of a new best score reach this far, in crowns: 150 dp around the 52 dp crown of the tablet. */
+private const val SUN_BURST_SCALE = 150f / 52f
 
 /** A number never shrinks below this size; at this size even 9 digits fit on the smallest phone. */
 private val MIN_NUMBER_SIZE = 6.sp
