@@ -865,7 +865,7 @@ score. The sizes are 7 screens, each in portrait and in landscape:
 | Large phone | 412 × 915 | 2 |
 | Small tablet | 600 × 960 | 2 |
 | Foldable | 750 × 832 | 2 |
-| Idea Tab Plus | 941 × 1506 | 1.7, like the tablet |
+| Idea Tab Plus | 941 × 1506 | 1.75; the renderer knows only standard densities, and the tablet's 1.7 is none |
 
 The renders of each commit go into their own folder in `captures/layouts/`. The folder name holds
 the short hash and the subject of the commit, for example

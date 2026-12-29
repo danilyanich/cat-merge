@@ -22,7 +22,9 @@ import io.github.danilyanich.catmerge.ui.menu.MenuPreview
 /**
  * The sizes of the layout renders: two real devices and common sizes, each in both orientations.
  * Every name ends with the size in dp, so the render script and the viewer need no list of their own.
- * The two real devices keep their real pixels. Every other size has 2 pixels per dp.
+ * The phone keeps its real pixels. The renderer knows only standard densities and would round the
+ * 272 dpi of the tablet to 280 dpi, so the tablet keeps its real size in dp at 280 dpi instead.
+ * Every other size has 2 pixels per dp.
  */
 @Preview(name = "Small phone 320x568", device = "spec:width=320dp,height=568dp,dpi=320")
 @Preview(name = "Small phone 568x320", device = "spec:width=568dp,height=320dp,dpi=320")
@@ -36,8 +38,8 @@ import io.github.danilyanich.catmerge.ui.menu.MenuPreview
 @Preview(name = "Small tablet 960x600", device = "spec:width=960dp,height=600dp,dpi=320")
 @Preview(name = "Foldable 750x832", device = "spec:width=750dp,height=832dp,dpi=320")
 @Preview(name = "Foldable 832x750", device = "spec:width=832dp,height=750dp,dpi=320")
-@Preview(name = "Idea Tab Plus 941x1506", device = "spec:width=1600px,height=2560px,dpi=272")
-@Preview(name = "Idea Tab Plus 1506x941", device = "spec:width=2560px,height=1600px,dpi=272")
+@Preview(name = "Idea Tab Plus 941x1506", device = "spec:width=941dp,height=1506dp,dpi=280")
+@Preview(name = "Idea Tab Plus 1506x941", device = "spec:width=1506dp,height=941dp,dpi=280")
 internal annotation class LayoutSizes
 
 @LayoutSizes
