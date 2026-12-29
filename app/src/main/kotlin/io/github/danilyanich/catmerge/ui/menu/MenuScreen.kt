@@ -50,55 +50,47 @@ internal fun MenuScreen(
   onPet: (CatTier) -> Unit,
   onPoke: (CatTier) -> Unit,
 ) {
-  BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+  Box(Modifier.fillMaxSize()) {
     Wallpaper()
-    val side = minOf(maxWidth, maxHeight, 940.dp, maxOf(maxWidth, maxHeight) / 1.25f)
-    val portrait = maxWidth < maxHeight
-    val hero: @Composable () -> Unit = {
-      Box(Modifier.size(side * 0.68f)) {
-        Canvas(Modifier.fillMaxSize()) {
-          val d = size.width
-          drawOval(Color(0xFFBD5069), Offset(d * 0.05f, d * 0.74f), Size(d * 0.9f, d * 0.21f))
-          drawOval(Color(0xFFFF99AD), Offset(d * 0.05f, d * 0.69f), Size(d * 0.9f, d * 0.22f))
-          drawOval(Yarn, Offset(d * 0.19f, d * 0.75f), Size(d * 0.62f, d * 0.1f))
-        }
-        CatPortrait(tier, Modifier.fillMaxSize(), false, onPet, onPoke)
-      }
-    }
-    val controls: @Composable () -> Unit = {
-      Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(side * 0.04f),
-      ) {
-        BestScore(best, side * 0.072f)
-        RoundIconButton(GameIcon.Play, onPlay, side * 0.25f, Yarn, Color.White)
-        Row(horizontalArrangement = Arrangement.spacedBy(side * 0.045f)) {
-          Box {
-            RoundIconButton(GameIcon.Gallery, onGallery, side * 0.12f, Color(0xFF728FA6), Color.White)
-            if (unseen) {
-              Box(
-                Modifier.align(Alignment.TopEnd).size(side * 0.033f)
-                  .background(Color.White, CircleShape).padding(3.dp).background(Yarn, CircleShape)
-              )
-            }
-          }
-          MusicButton(musicOn, onToggleMusic, side * 0.12f)
-          RoundIconButton(
-            if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
-            onToggleSound, side * 0.12f, ButtonCardboard, Color.White,
-          )
-        }
-      }
-    }
-    if (portrait) {
+    // The wallpaper fills the whole screen, but the menu keeps clear of a camera cutout.
+    BoxWithConstraints(
+      Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout),
+      contentAlignment = Alignment.Center,
+    ) {
+      val menu = MenuLayout.fit(maxWidth, maxHeight)
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        hero()
-        controls()
-      }
-    } else {
-      Row(horizontalArrangement = Arrangement.spacedBy(side * 0.12f), verticalAlignment = Alignment.CenterVertically) {
-        hero()
-        controls()
+        Box(Modifier.size(menu.hero)) {
+          Canvas(Modifier.fillMaxSize()) {
+            val d = size.width
+            drawOval(Color(0xFFBD5069), Offset(d * 0.05f, d * 0.74f), Size(d * 0.9f, d * 0.21f))
+            drawOval(Color(0xFFFF99AD), Offset(d * 0.05f, d * 0.69f), Size(d * 0.9f, d * 0.22f))
+            drawOval(Yarn, Offset(d * 0.19f, d * 0.75f), Size(d * 0.62f, d * 0.1f))
+          }
+          CatPortrait(tier, Modifier.fillMaxSize(), false, onPet, onPoke)
+        }
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(menu.gap),
+        ) {
+          BestScore(best, menu.crown)
+          RoundIconButton(GameIcon.Play, onPlay, menu.play, Yarn, Color.White)
+          Row(horizontalArrangement = Arrangement.spacedBy(menu.smallGap)) {
+            Box {
+              RoundIconButton(GameIcon.Gallery, onGallery, menu.small, Color(0xFF728FA6), Color.White)
+              if (unseen) {
+                Box(
+                  Modifier.align(Alignment.TopEnd).size(menu.dot)
+                    .background(Color.White, CircleShape).padding(3.dp).background(Yarn, CircleShape)
+                )
+              }
+            }
+            MusicButton(musicOn, onToggleMusic, menu.small)
+            RoundIconButton(
+              if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
+              onToggleSound, menu.small, ButtonCardboard, Color.White,
+            )
+          }
+        }
       }
     }
   }

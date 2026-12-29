@@ -435,6 +435,14 @@ side. The tablet gets the regular cards; the smallest phone gets cards that fill
 height. The rays behind a new best score take no room of their own and draw behind the card
 content.
 
+The menu
+([MenuLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/menu/MenuLayout.kt))
+scales its controls with the screen, but they never get smaller than on a compact phone: the small
+buttons stay at least 56 dp, and the play button stays at least 112 dp. The cat on its cushion takes
+the height that the controls leave, up to 0.7 times the width, and the whole menu keeps 24 dp free
+above and below. The dot for a new cat on the gallery button is at least 14 dp. Like the game, the
+menu keeps clear of a camera cutout, and its wallpaper fills the whole screen.
+
 The stage always keeps its shape. `WorldFrame.of`
 ([StageLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt))
 sets the visible part of the world: the box with its walls and flaps, plus the dropper above it. In
@@ -771,6 +779,7 @@ the Mac in seconds.
 | Suite | Tests | What it checks |
 |---|---|---|
 | `GalleryLayoutTest` | 1 | Portrait and landscape grid fit |
+| [`MenuLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/menu/MenuLayoutTest.kt) | 3 | The menu fits every render size with its margins; every control keeps its smallest size; the tablet keeps its controls |
 | `DropInputTest` | 3 | The drop area, resting fingers, cancellation |
 | [`CardSizesTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CardSizesTest.kt) | 3 | The tablet keeps its cards; every card fits the smallest phone and fills it on one side; a tiny window gets the compact card |
 | `PettingTest` | 2 | Taps, strokes, hearts and release |
