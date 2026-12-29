@@ -64,7 +64,6 @@ internal fun GalleryScreen(
   }
 }
 
-@Preview(widthDp = 1280, heightDp = 800)
 @Preview(widthDp = 800, heightDp = 1280)
 @Composable
 internal fun GalleryPreview() {

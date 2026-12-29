@@ -47,7 +47,10 @@ internal data class WorldFrame(val left: Float, val right: Float, val bottom: Fl
   }
 }
 
-/** Where the score and the next cat go: beside the stage (landscape) or above it (portrait). */
+/**
+ * Where the score and the next cat go: above the stage in portrait, or beside it in a window that is
+ * wider than tall, for example in split screen.
+ */
 internal enum class HudPlacement {
   Sides,
   Top,

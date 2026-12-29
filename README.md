@@ -127,7 +127,7 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 
 ## Technical notes
 
-- The app has no orientation lock. The game follows the rotation of the tablet.
+- The game runs in portrait only. The manifest declares the game category, because Android 16 ignores orientation locks on large screens, except for games.
 - The app targets API 36, because the tablet runs Android 16. It compiles against API 37.2, because Compose 1.13 needs at least API 37.1.
 - AGP 9.5.3 and Gradle 9.6.0 stay pinned as a tested pair.
 

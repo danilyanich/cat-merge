@@ -13,8 +13,13 @@
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         tools:node="remove" />
 
+    <!--
+        appCategory="game" keeps the portrait lock on the tablet: for apps that target API 36,
+        Android 16 ignores orientation locks on screens that are 600 dp or wider, except for games.
+    -->
     <application
         android:allowBackup="true"
+        android:appCategory="game"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -24,13 +29,19 @@
         android:theme="@style/Theme.CatMerge">
 
         <!--
-            No screenOrientation: the game follows the rotation of the tablet.
-            configChanges keeps the activity alive during a rotation, so the pile of cats stays.
+            The game runs in portrait only. userPortrait follows the rotation setting of the device:
+            with auto-rotation on, the game also turns to the upside-down portrait.
+            configChanges keeps the activity alive when the window changes, for example in split
+            screen, so the pile of cats stays.
+            Lint warns about every fixed orientation. Portrait is a decision for this game, and the
+            game category keeps the lock on Android 16, so these two warnings stay off here.
         -->
         <activity
             android:name=".MainActivity"
+            android:screenOrientation="userPortrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
-            android:exported="true">
+            android:exported="true"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -103,7 +103,6 @@ internal fun MenuScreen(
   }
 }
 
-@Preview(widthDp = 1280, heightDp = 800)
 @Preview(widthDp = 800, heightDp = 1280)
 @Composable
 internal fun MenuPreview() = MenuScreen(CatTier.GINGER_TABBY, 1270, true, true, true, {}, {}, {}, {}, {}, {})

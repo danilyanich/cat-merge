@@ -98,7 +98,7 @@ Most of the code follows from three ideas:
 
 1. **World units.** The engine does not know about pixels. The box is 10 units wide, the floor is
    at y = 0, and y points up. `StageLayout` converts world units into screen pixels. On the tablet,
-   one unit is about 99 pixels in landscape and about 129 pixels in portrait.
+   one unit is about 129 pixels.
 2. **Fixed steps.** The physics always moves forward in steps of 1/180 second. A 90 Hz frame runs
    2 steps, and a 60 Hz frame runs 3 steps. So the physics behaves the same at every frame rate.
 3. **Events.** The engine does not play sounds or draw effects. It only records what happens as
@@ -148,7 +148,7 @@ A good reading order:
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
 3. `MainActivity` asks Android for its `GameViewModel` and passes it a `SoundDirector` and a
-   `PreferencesGameStore`. It passes the view model to `GameScreen`. Android keeps the view model alive through rotations.
+   `PreferencesGameStore`. It passes the view model to `GameScreen`. Android keeps the view model alive when the configuration changes.
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
@@ -390,9 +390,10 @@ positions and contacts. JBox2D 2.2.1.1 is a pure-Java version of Box2D.
 maps world units to pixels. `compute` tries two arrangements and keeps the one with the bigger
 stage:
 
-- **Sides:** the score on the left; the next cat and the pause button on the right. Landscape uses
-  this arrangement.
-- **Top:** the whole HUD above the stage. Portrait uses this arrangement.
+- **Top:** the whole HUD above the stage. The game runs in portrait, so it normally uses this
+  arrangement.
+- **Sides:** the score on the left; the next cat and the pause button on the right. Only a window that
+  is wider than tall uses this arrangement, for example in split screen.
 
 The stage always keeps its shape. `WorldFrame.of`
 ([StageLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt))
@@ -587,9 +588,13 @@ controls navigation:
   So fast tapping at the end of a game does not start a new game by accident.
 - **Screen timeout.** The screen stays on only during play
   ([GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt)).
-- **Rotation.** The manifest's `configChanges` setting keeps the activity alive during a rotation
-  ([AndroidManifest.xml](../app/src/main/AndroidManifest.xml)). The view model would keep
-  the engine anyway. The layout switches between Sides and Top.
+- **Orientation.** The game runs in portrait only. The activity asks for `userPortrait`, so with
+  auto-rotation on, the game also turns to the upside-down portrait
+  ([AndroidManifest.xml](../app/src/main/AndroidManifest.xml)). Android 16 ignores orientation locks
+  of apps that target API 36 on screens that are 600 dp or wider, except for games. So the manifest
+  declares the game category, and the lock also holds on the tablet. The `configChanges` setting keeps
+  the activity alive when the window changes, for example in split screen. The view model would keep
+  the engine anyway.
 
 ### Saving
 
@@ -660,8 +665,8 @@ with rounded numbers:
   ([MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt))
   hides the system bars (immersive mode), connects the volume buttons to the media volume, and
   shows `GameScreen`. `ScoreNumber` uses Compose Foundation’s `BasicText`.
-- `AndroidManifest.xml` has no orientation lock and declares no permissions. It removes a permission
-  that the androidx.core library would otherwise add
+- `AndroidManifest.xml` locks the game to portrait, declares the game category, and declares no
+  permissions. It removes a permission that the androidx.core library would otherwise add
   ([AndroidManifest.xml](../app/src/main/AndroidManifest.xml)).
 - The launcher icon is a vector drawing: a ginger tabby face on pink polka dots
   ([ic_launcher_foreground.xml](../app/src/main/res/drawable/ic_launcher_foreground.xml)).
@@ -836,7 +841,7 @@ android preview render --fqn=io.github.danilyanich.catmerge.ui.art.CatGalleryKt.
 |---|---|
 | `io.github.danilyanich.catmerge.ui.menu.MenuScreenKt.MenuPreview` | The menu with a new discovery |
 | `io.github.danilyanich.catmerge.ui.gallery.GalleryScreenKt.GalleryPreview` | The gallery with seven unlocked cats |
-| `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.GameScreenPreview` | The game in landscape and in portrait |
+| `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.GameScreenPreview` | The game on the tablet |
 | `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.PausedPreview` | The pause card |
 | `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.GameOverPreview` | The game-over card with a new best score |
 | `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.GameScreenWarningPreview` | The warning and a merge burst |
@@ -853,9 +858,9 @@ python3 scripts/render-layouts.py
 
 The script renders the previews in
 [`LayoutPreviews.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/LayoutPreviews.kt):
-8 screens at 14 sizes, in about 25 seconds. The screens are the menu, the gallery, the game, the
+8 screens at 7 sizes, in about 15 seconds. The screens are the menu, the gallery, the game, the
 warning, the pause card with and without a round, and the game-over card with and without a new best
-score. The sizes are 7 screens, each in portrait and in landscape:
+score. The sizes are 7 screens in portrait, because the game runs in portrait only:
 
 | Size | dp | Pixels per dp |
 |---|---|---|
@@ -871,7 +876,7 @@ The renders of each commit go into their own folder in `captures/layouts/`. The 
 the short hash and the subject of the commit, for example
 `75a750e-build-release-raise-the-version-to-1.1/`. If the working tree has uncommitted changes, then
 the folder name ends with `-dirty`, and the next such render replaces that folder. One render needs
-about 40 MB. Git ignores `captures/` ([.gitignore](../.gitignore)). The folder survives
+about 25 MB. Git ignores `captures/` ([.gitignore](../.gitignore)). The folder survives
 `./gradlew clean`.
 
 Open [`scripts/layouts.html`](../scripts/layouts.html) in a browser. It needs no server. The page

@@ -43,16 +43,15 @@ internal fun PreviewScreen(engine: GameEngine, animations: CatAnimations = remem
   GameScreenContent(engine, animations, { 0L }, state, GameActions())
 }
 
-// The sizes match the Lenovo Idea Tab Plus with its display-size setting (about 1506 x 941 dp).
-@Preview(name = "Tablet landscape", widthDp = 1506, heightDp = 941)
-@Preview(name = "Tablet portrait", widthDp = 941, heightDp = 1506)
+// The sizes match the Lenovo Idea Tab Plus in portrait with its display-size setting (about 941 x 1506 dp).
+@Preview(name = "Tablet", widthDp = 941, heightDp = 1506)
 @Composable
 internal fun GameScreenPreview() {
   val engine = remember { previewEngine() }
   PreviewScreen(engine, state = previewState(engine, Screen.Playing))
 }
 
-@Preview(name = "Paused", widthDp = 1506, heightDp = 941)
+@Preview(name = "Paused", widthDp = 941, heightDp = 1506)
 @Composable
 internal fun PausedPreview() {
   val engine = remember { previewEngine() }
@@ -78,7 +77,7 @@ internal fun previewWarningScene(): Pair<GameEngine, CatAnimations> {
   return engine to animations
 }
 
-@Preview(name = "Warning and effects", widthDp = 1506, heightDp = 941)
+@Preview(name = "Warning and effects", widthDp = 941, heightDp = 1506)
 @Composable
 internal fun GameScreenWarningPreview() {
   val (engine, animations) = remember { previewWarningScene() }
