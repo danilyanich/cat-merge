@@ -443,6 +443,14 @@ the height that the controls leave, up to 0.7 times the width, and the whole men
 above and below. The dot for a new cat on the gallery button is at least 14 dp. Like the game, the
 menu keeps clear of a camera cutout, and its wallpaper fills the whole screen.
 
+The gallery
+([GalleryLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/gallery/GalleryLayout.kt))
+picks the number of columns that gives the biggest tiles. A tile is 1.18 times as tall as it is
+wide. If height is left over, as on a tall phone, then the tiles grow taller, up to 1.5 times their
+width, and the cat moves down to the middle of the room above its count. The cat portrait stays
+square, because petting measures the finger in fractions of the portrait. The counts are between 16
+and 32 sp. The grid sits 12 dp below the back button, and both keep clear of a camera cutout.
+
 The stage always keeps its shape. `WorldFrame.of`
 ([StageLayout.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayout.kt))
 sets the visible part of the world: the box with its walls and flaps, plus the dropper above it. In
@@ -778,7 +786,7 @@ the Mac in seconds.
 
 | Suite | Tests | What it checks |
 |---|---|---|
-| `GalleryLayoutTest` | 1 | Portrait and landscape grid fit |
+| [`GalleryLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/gallery/GalleryLayoutTest.kt) | 2 | Every cat fits every render size and a wide window; spare height makes taller tiles, and the tablet keeps big tiles |
 | [`MenuLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/menu/MenuLayoutTest.kt) | 3 | The menu fits every render size with its margins; every control keeps its smallest size; the tablet keeps its controls |
 | `DropInputTest` | 3 | The drop area, resting fingers, cancellation |
 | [`CardSizesTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CardSizesTest.kt) | 3 | The tablet keeps its cards; every card fits the smallest phone and fills it on one side; a tiny window gets the compact card |
