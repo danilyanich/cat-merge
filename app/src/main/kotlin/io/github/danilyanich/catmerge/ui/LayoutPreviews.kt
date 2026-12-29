@@ -1,10 +1,16 @@
 package io.github.danilyanich.catmerge.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import io.github.danilyanich.catmerge.game.CatCollection
+import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.ui.gallery.GalleryPreview
+import io.github.danilyanich.catmerge.ui.gallery.GalleryScreen
 import io.github.danilyanich.catmerge.ui.game.GameOverPreview
 import io.github.danilyanich.catmerge.ui.game.GameScreenPreview
 import io.github.danilyanich.catmerge.ui.game.GameScreenWarningPreview
@@ -12,8 +18,10 @@ import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
 import io.github.danilyanich.catmerge.ui.game.PausedPreview
 import io.github.danilyanich.catmerge.ui.game.PreviewScreen
 import io.github.danilyanich.catmerge.ui.game.previewEngine
+import io.github.danilyanich.catmerge.ui.game.previewGameOverEngine
 import io.github.danilyanich.catmerge.ui.game.previewState
 import io.github.danilyanich.catmerge.ui.menu.MenuPreview
+import io.github.danilyanich.catmerge.ui.menu.MenuScreen
 
 // Every screen at every size, for the layout renders (scripts/render-layouts.py).
 // Each function whose name starts with "Layout" is one screen. The renders keep the order of this
@@ -22,13 +30,14 @@ import io.github.danilyanich.catmerge.ui.menu.MenuPreview
 /**
  * The sizes of the layout renders: two real devices and common sizes, all in portrait, because the
  * game runs in portrait only. Every name ends with the size in dp, so the render script and the
- * viewer need no list of their own. The phone keeps its real pixels. The renderer knows only standard
- * densities and would round the 272 dpi of the tablet to 280 dpi, so the tablet keeps its real size
- * in dp at 280 dpi instead. Every other size has 2 pixels per dp.
+ * viewer need no list of their own. The phone keeps its real pixels and has a camera hole at the
+ * top, like the real phone. The renderer knows only standard densities and would round the 272 dpi
+ * of the tablet to 280 dpi, so the tablet keeps its real size in dp at 280 dpi instead. Every other
+ * size has 2 pixels per dp.
  */
 @Preview(name = "Small phone 320x568", device = "spec:width=320dp,height=568dp,dpi=320")
 @Preview(name = "Compact phone 360x640", device = "spec:width=360dp,height=640dp,dpi=320")
-@Preview(name = "Galaxy S25 360x780", device = "spec:width=1080px,height=2340px,dpi=480")
+@Preview(name = "Galaxy S25 360x780", device = "spec:width=1080px,height=2340px,dpi=480,cutout=punch_hole")
 @Preview(name = "Large phone 412x915", device = "spec:width=412dp,height=915dp,dpi=320")
 @Preview(name = "Small tablet 600x960", device = "spec:width=600dp,height=960dp,dpi=320")
 @Preview(name = "Foldable 750x832", device = "spec:width=750dp,height=832dp,dpi=320")
@@ -63,14 +72,53 @@ internal fun LayoutPausedEmpty() {
   PreviewScreen(engine, state = previewState(engine, Screen.Paused, score = 0, hasProgress = false))
 }
 
-/** A game over below the best score. */
+/** A real end of round below the best score. */
 @LayoutSizes
 @Composable
 internal fun LayoutGameOver() {
-  val engine = remember { previewEngine() }
+  val engine = remember { previewGameOverEngine() }
   PreviewScreen(engine, state = previewState(engine, Screen.GameOver))
 }
 
 @LayoutSizes
 @Composable
 internal fun LayoutGameOverBest() = GameOverPreview()
+
+// The screens below show the longest numbers at twice the font size. Every number must still fit
+// on one line in its place.
+
+/** The pause card over a round with a 6-digit score and a 6-digit best score. */
+@LayoutSizes
+@Composable
+internal fun LayoutBigNumbers() = LargeFont {
+  val engine = remember { previewEngine() }
+  PreviewScreen(engine, state = previewState(engine, Screen.Paused, score = 123456, bestScore = 234567))
+}
+
+/** A real end of round with a new 6-digit best score. */
+@LayoutSizes
+@Composable
+internal fun LayoutBigNumbersOver() = LargeFont {
+  val engine = remember { previewGameOverEngine() }
+  PreviewScreen(engine, state = previewState(engine, Screen.GameOver, score = 987654, isNewBest = true))
+}
+
+@LayoutSizes
+@Composable
+internal fun LayoutBigNumbersMenu() = LargeFont {
+  MenuScreen(CatTier.LION, 987654, true, true, true, {}, {}, {}, {}, {}, {})
+}
+
+/** Every cat with a 3-digit count. */
+@LayoutSizes
+@Composable
+internal fun LayoutBigNumbersGallery() = LargeFont {
+  GalleryScreen(CatCollection(CatTier.entries.associateWith { 999 - 37 * it.ordinal }), {}, {}, {})
+}
+
+/** Twice the font size of the device: the largest setting of Android 14 and newer. */
+@Composable
+private fun LargeFont(content: @Composable () -> Unit) {
+  val density = LocalDensity.current
+  CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f), content = content)
+}

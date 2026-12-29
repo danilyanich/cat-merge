@@ -19,17 +19,24 @@ internal fun previewEngine(config: GameConfig = GameConfig()): GameEngine =
     aim(6.5f)
   }
 
+/**
+ * The same pile at a real end of round: a low yarn line ends the game near the end of the setup, so
+ * the cats sleep and the dropper is empty.
+ */
+internal fun previewGameOverEngine(): GameEngine = previewEngine(GameConfig(dangerLineY = 4.3f, warningSeconds = 3.2f))
+
 internal fun previewState(
   engine: GameEngine,
   screen: Screen,
   score: Int = 1230,
   isNewBest: Boolean = false,
   hasProgress: Boolean = true,
+  bestScore: Int = if (isNewBest) score else 4560,
 ) =
   HudState(
     screen = screen,
     score = score,
-    bestScore = if (isNewBest) score else 4560,
+    bestScore = bestScore,
     nextTier = engine.nextTier,
     biggestTier = CatTier.PERSIAN,
     soundOn = true,
@@ -61,7 +68,7 @@ internal fun PausedPreview() {
 @Preview(name = "Game over with a new best", widthDp = 941, heightDp = 1506)
 @Composable
 internal fun GameOverPreview() {
-  val engine = remember { previewEngine() }
+  val engine = remember { previewGameOverEngine() }
   PreviewScreen(engine, state = previewState(engine, Screen.GameOver, score = 5210, isNewBest = true))
 }
 

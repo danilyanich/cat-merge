@@ -122,7 +122,7 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
 | `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
 | `docs/screenshots/` | The screenshots in this README, rendered from the Compose previews |
-| `scripts/` | The link check of the docs, and the layout renders with their viewer |
+| `scripts/` | The link check of the docs, and the layout renders with their rule checks and their viewer |
 | `captures/layouts/` | The layout renders of every commit; Git ignores this folder |
 
 ## Technical notes

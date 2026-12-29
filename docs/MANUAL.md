@@ -858,26 +858,48 @@ python3 scripts/render-layouts.py
 
 The script renders the previews in
 [`LayoutPreviews.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/LayoutPreviews.kt):
-8 screens at 7 sizes, in about 15 seconds. The screens are the menu, the gallery, the game, the
+12 screens at 7 sizes, in about 20 seconds. The screens are the menu, the gallery, the game, the
 warning, the pause card with and without a round, and the game-over card with and without a new best
-score. The sizes are 7 screens in portrait, because the game runs in portrait only:
+score. The game-over screens show a real end of round: the cats sleep, and the dropper is empty.
+Four more screens show the longest numbers at twice the font size: the pause card and the game-over
+card with 6-digit scores, the menu with a 6-digit best score, and the gallery with 3-digit counts.
+The sizes are 7 screens in portrait, because the game runs in portrait only:
 
 | Size | dp | Pixels per dp |
 |---|---|---|
 | Small phone | 320 × 568 | 2 |
 | Compact phone | 360 × 640 | 2 |
-| Galaxy S25 | 360 × 780 | 3, like the phone |
+| Galaxy S25 | 360 × 780 | 3, like the phone; a camera hole at the top keeps about 33 dp free |
 | Large phone | 412 × 915 | 2 |
 | Small tablet | 600 × 960 | 2 |
 | Foldable | 750 × 832 | 2 |
 | Idea Tab Plus | 941 × 1506 | 1.75; the renderer knows only standard densities, and the tablet's 1.7 is none |
 
+The renderer leaves the camera hole of the S25 out of the picture, but it reports the hole to the
+layout, like the real phone.
+
 The renders of each commit go into their own folder in `captures/layouts/`. The folder name holds
 the short hash and the subject of the commit, for example
 `75a750e-build-release-raise-the-version-to-1.1/`. If the working tree has uncommitted changes, then
 the folder name ends with `-dirty`, and the next such render replaces that folder. One render needs
-about 25 MB. Git ignores `captures/` ([.gitignore](../.gitignore)). The folder survives
+about 45 MB. Git ignores `captures/` ([.gitignore](../.gitignore)). The folder survives
 `./gradlew clean`.
+
+Every render also saves its component tree into the `trees/` folder of the render: every
+composable with its bounds in pixels, its modifiers, and its text. The script checks these rules on
+every tree:
+
+| Rule | Why |
+|---|---|
+| Every node with a `clickable` modifier is at least 48 × 48 dp, except a node that covers the whole screen | Compose Foundation adds no minimum touch area, so the button size is the touch area |
+| Every `RoundIconButton` is round within 1 dp | A squeezed button means that its row has too little room |
+| Every `RoundIconButton` lies inside the screen and overlaps no other `RoundIconButton` | A hidden or covered button cannot take a touch |
+| Every size of a screen shows as many `RoundIconButton`s as the size that shows the most | A button that gets no room at all vanishes from the tree |
+| Every `Card` keeps 12 dp from every screen edge and stays below the `Hud` | The cards must not hide the score |
+
+The script prints every broken rule and then ends with exit code 1. The checks know the composables
+by name, so a renamed `RoundIconButton`, `Card`, or `Hud` needs the same new name in
+[`render-layouts.py`](../scripts/render-layouts.py).
 
 Open [`scripts/layouts.html`](../scripts/layouts.html) in a browser. It needs no server. The page
 reads `captures/layouts/index.js`, which the script writes, so the page does not change with the
