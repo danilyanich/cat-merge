@@ -5,11 +5,11 @@ The player drops a cat into a box. When two equal cats touch, they merge into th
 
 This is a family project: no ads, no network access, no analytics, and no permissions.
 
-![A game in progress: cats of many sizes in a cardboard box](docs/screenshots/game.png)
+| The game | The menu | The gallery |
+|---|---|---|
+| ![A game in progress: cats of many sizes in a cardboard box](docs/screenshots/game.png) | ![The menu with the best score and the play button](docs/screenshots/menu.png) | ![The gallery with seven discovered cats and four silhouettes](docs/screenshots/gallery.png) |
 
-| The menu | The gallery |
-|---|---|
-| ![The menu with the best score and the play button](docs/screenshots/menu.png) | ![The gallery with seven discovered cats and four silhouettes](docs/screenshots/gallery.png) |
+The game runs in portrait, on tablets and on phones.
 
 The [manual](docs/MANUAL.md) explains how the game, the code, and the tools work.
 
@@ -121,7 +121,7 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | `app/src/test/kotlin/` | JVM unit tests |
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
 | `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
-| `docs/screenshots/` | The screenshots in this README, rendered from the Compose previews |
+| `docs/screenshots/` | The screenshots in this README: the tablet renders of `scripts/render-layouts.py`, 600 pixels wide |
 | `scripts/` | The link check of the docs, and the layout renders with their rule checks and their viewer |
 | `captures/layouts/` | The layout renders of every commit; Git ignores this folder |
 

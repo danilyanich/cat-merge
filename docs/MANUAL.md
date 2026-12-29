@@ -990,6 +990,16 @@ To add a screen, add a function with the `@LayoutSizes` annotation to `LayoutPre
 must start with `Layout`. To add a size, add a `@Preview` to `LayoutSizes`. Its name must end with
 the size in dp, like `Galaxy S25 360x780`. The page shows new screens and sizes without changes.
 
+**Update the screenshots in the README.** Render the layouts, and then scale the three tablet renders
+of the commit to 600 pixels wide. `<folder>` is the folder of the commit in `captures/layouts/`:
+
+```sh
+python3 scripts/render-layouts.py
+sips --resampleWidth 600 captures/layouts/<folder>/game--941x1506.png --out docs/screenshots/game.png
+sips --resampleWidth 600 captures/layouts/<folder>/menu--941x1506.png --out docs/screenshots/menu.png
+sips --resampleWidth 600 captures/layouts/<folder>/gallery--941x1506.png --out docs/screenshots/gallery.png
+```
+
 **Look at the tablet:**
 
 ```sh
