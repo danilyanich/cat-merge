@@ -23,7 +23,9 @@ import kotlin.math.ceil
 internal class CatSprites {
   val facePath = Path()
 
-  private class Entry(val radius: Float, val bitmap: ImageBitmap)
+  private class Entry(val radius: Float, val bitmap: ImageBitmap) {
+    var twitch: Twitch? = null
+  }
 
   private val entries = arrayOfNulls<Entry>(CatTier.entries.size)
 
@@ -32,6 +34,18 @@ internal class CatSprites {
     val entry = entries[tier.ordinal]
     if (entry != null && abs(entry.radius - radius) < 0.5f) return entry.bitmap
     return render(tier, radius).also { entries[tier.ordinal] = Entry(radius, it) }
+  }
+
+  fun draw(scope: DrawScope, tier: CatTier, radius: Float, left: Float, right: Float) {
+    val bitmap = body(tier, radius)
+    val corner = Offset(-bitmap.width / 2f, -bitmap.height / 2f)
+    if (left == 0f && right == 0f) {
+      scope.drawImage(bitmap, topLeft = corner)
+    } else {
+      val entry = checkNotNull(entries[tier.ordinal])
+      val twitch = entry.twitch ?: Twitch(tier, radius).also { entry.twitch = it }
+      twitch.draw(scope, left, right) { drawImage(bitmap, topLeft = corner) }
+    }
   }
 
   private fun render(tier: CatTier, radius: Float): ImageBitmap {
@@ -67,6 +81,9 @@ internal fun DrawScope.drawCat(
   scaleX: Float = 1f,
   scaleY: Float = 1f,
   pivotY: Float = 0f,
+  gaze: Offset = Offset.Zero,
+  leftEar: Float = 0f,
+  rightEar: Float = 0f,
 ) {
   withTransform({
     translate(center.x, center.y)
@@ -75,12 +92,11 @@ internal fun DrawScope.drawCat(
     rotate(-angle * RADIANS_TO_DEGREES, pivot = Offset.Zero)
   }) {
     if (sprites != null) {
-      val body = sprites.body(tier, radius)
-      drawImage(body, topLeft = Offset(-body.width / 2f, -body.height / 2f))
+      sprites.draw(this, tier, radius, leftEar, rightEar)
     } else {
       drawCatBody(tier, Offset.Zero, radius)
     }
-    drawCatFace(tier, Offset.Zero, radius, face, sprites?.facePath ?: Path())
+    drawCatFace(tier, Offset.Zero, radius, face, sprites?.facePath ?: Path(), gaze)
   }
 }
 

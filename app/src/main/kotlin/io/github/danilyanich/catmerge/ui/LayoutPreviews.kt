@@ -10,6 +10,7 @@ import io.github.danilyanich.catmerge.game.CatCollection
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.game.GameEvent
+import io.github.danilyanich.catmerge.ui.art.CatGallery
 import io.github.danilyanich.catmerge.ui.gallery.GalleryPreview
 import io.github.danilyanich.catmerge.ui.gallery.GalleryScreen
 import io.github.danilyanich.catmerge.ui.game.CatAnimations
@@ -53,6 +54,10 @@ internal fun LayoutMenu() = MenuPreview()
 @LayoutSizes
 @Composable
 internal fun LayoutGallery() = GalleryPreview()
+
+@LayoutSizes
+@Composable
+internal fun LayoutExpressions() = CatGallery()
 
 @LayoutSizes
 @Composable

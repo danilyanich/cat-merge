@@ -19,7 +19,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The six expressions of every cat. */
+/** The expressions of every cat. */
 internal enum class CatFace {
   Idle,
   Blink,
@@ -27,6 +27,7 @@ internal enum class CatFace {
   Happy,
   Worried,
   Sleepy,
+  Yawn,
 }
 
 /**
@@ -138,6 +139,34 @@ private fun headPath(look: CatLook, frame: CatFrame): Path =
     FurPattern.Mane -> frame.circle(0f, 0f, look.faceScale)
     else -> frame.circle(0f, 0f, 1f)
   }
+
+/** Only a twitch needs these paths. The cached fur, markings and shading stay in place. */
+internal class Twitch(tier: CatTier, radius: Float) {
+  private val look = tier.look
+  private val frame = CatFrame(Offset.Zero, radius)
+  private val head = headPath(look, frame)
+  private val stroke = Stroke(width = lineWidth(radius), join = StrokeJoin.Round)
+  private val mane = look.pattern == FurPattern.Mane
+  private val ears = listOf(-1, 1).map { side ->
+    earPath(look, frame, side, false) to earPath(look, frame, side, true)
+  }
+
+  fun draw(scope: DrawScope, left: Float, right: Float, body: DrawScope.() -> Unit) = with(scope) {
+    // The lion's round ears sit on its mane. Cover the originals with the mane first.
+    if (mane) drawMane(look, frame)
+    ears.forEachIndexed { index, (outer, inner) ->
+      val side = if (index == 0) -1 else 1
+      val angle = if (index == 0) -left else right
+      rotate(angle * 19f, frame.polar(38f * side, if (mane) 0.5f else 0.8f)) {
+        drawPath(outer, if (index == 0) look.leftEar else look.rightEar)
+        if (!mane) drawPath(outer, look.outline, style = stroke)
+        drawPath(inner, look.innerEar)
+      }
+    }
+    clipPath(head) { body() }
+    if (!mane) drawPath(head, look.outline, style = stroke)
+  }
+}
 
 /** A circle with bumps all around, like fluffy fur or a mane. */
 private fun scallopedPath(frame: CatFrame, lobes: Int, inner: Float, outer: Float): Path {
@@ -352,7 +381,7 @@ private fun DrawScope.drawNose(look: CatLook, frame: CatFrame, face: FaceGeometr
 // ---------------------------------------------------------------------------------------------
 
 /** Draws the eyes, the brows, and the mouth for [face]. */
-internal fun DrawScope.drawCatFace(tier: CatTier, center: Offset, r: Float, face: CatFace, path: Path) {
+internal fun DrawScope.drawCatFace(tier: CatTier, center: Offset, r: Float, face: CatFace, path: Path, gaze: Offset) {
   val look = tier.look
   val frame = CatFrame(center, r)
   val geometry = faces[tier.ordinal]
@@ -362,14 +391,15 @@ internal fun DrawScope.drawCatFace(tier: CatTier, center: Offset, r: Float, face
     val eye = frame.p(side * geometry.eyeX, geometry.eyeY)
     val e = frame.len(geometry.eyeRadius)
     when (face) {
-      CatFace.Idle -> drawOpenEye(look, eye, e, pupilScale = 1f, lookUp = 0f, r = r)
+      CatFace.Idle -> drawOpenEye(look, eye, e, pupilScale = 1f, gaze = gaze, r = r)
       CatFace.Worried -> {
-        drawOpenEye(look, eye, e, pupilScale = 0.9f, lookUp = 0.2f, r = r)
+        drawOpenEye(look, eye, e, pupilScale = 0.9f, gaze = Offset(0f, -0.2f), r = r)
         val inner = Offset(eye.x - side * 0.75f * e, eye.y - 1.8f * e)
         val outer = Offset(eye.x + side * 0.85f * e, eye.y - 1.35f * e)
         drawLine(look.featureLine, outer, inner, strokeWidth = line.width, cap = StrokeCap.Round)
       }
-      CatFace.Surprised -> drawOpenEye(look, eye, e * 1.18f, pupilScale = 0.6f, lookUp = 0f, r = r)
+      CatFace.Surprised -> drawOpenEye(look, eye, e * 1.18f, pupilScale = 0.6f, gaze = Offset.Zero, r = r)
+      CatFace.Yawn,
       CatFace.Blink,
       CatFace.Sleepy -> drawPath(path.eyeArc(eye, e, bulgeDown = true), look.featureLine, style = line)
       CatFace.Happy -> drawPath(path.eyeArc(eye, e, bulgeDown = false), look.featureLine, style = line)
@@ -378,11 +408,11 @@ internal fun DrawScope.drawCatFace(tier: CatTier, center: Offset, r: Float, face
   drawMouth(look, frame, geometry, face, line, path)
 }
 
-private fun DrawScope.drawOpenEye(look: CatLook, center: Offset, e: Float, pupilScale: Float, lookUp: Float, r: Float) {
+private fun DrawScope.drawOpenEye(look: CatLook, center: Offset, e: Float, pupilScale: Float, gaze: Offset, r: Float) {
   drawCircle(look.eye, radius = e, center = center)
   val pupilWidth = e * 0.95f * pupilScale
   val pupilHeight = e * 1.45f * pupilScale
-  val pupilCenter = center + Offset(0f, -lookUp * e)
+  val pupilCenter = center + gaze * e
   drawOval(
     color = Pupil,
     topLeft = pupilCenter - Offset(pupilWidth / 2, pupilHeight / 2),
@@ -420,6 +450,10 @@ private fun DrawScope.drawMouth(look: CatLook, frame: CatFrame, geometry: FaceGe
       clipPath(mouth) {
         drawPath(frame.oval(0f, y + 0.15f * s, 0.075f * s, 0.055f * s, path), Tongue)
       }
+    }
+    CatFace.Yawn -> {
+      drawPath(frame.oval(0f, y + 0.17f * s, 0.14f * s, 0.18f * s, path), MouthDark)
+      drawPath(frame.oval(0f, y + 0.27f * s, 0.09f * s, 0.055f * s, path), Tongue)
     }
     CatFace.Surprised -> drawPath(frame.oval(0f, y + 0.09f * s, 0.065f * s, 0.085f * s, path), MouthDark)
     CatFace.Worried ->

@@ -11,7 +11,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.theme.RoomWall
 
-/** Every cat level in a row, with all six faces side by side. For reviewing the art. */
+/** Every cat level in a row, with every face side by side. For reviewing the art. */
 @Composable
 internal fun CatGallery(modifier: Modifier = Modifier) {
   val sprites = remember { CatSprites() }
@@ -21,7 +21,10 @@ internal fun CatGallery(modifier: Modifier = Modifier) {
     CatTier.entries.forEachIndexed { row, tier ->
       faces.forEachIndexed { column, face ->
         val center = Offset((column + 0.5f) * cell, (row + 0.5f) * cell)
-        drawCat(sprites, tier, center, radius = cell * 0.3f, face = face)
+        drawCat(
+          sprites, tier, center, radius = cell * 0.3f, face = face,
+          gaze = Offset(0.25f, -0.16f), leftEar = if (face == CatFace.Idle) 1f else 0f,
+        )
       }
     }
   }

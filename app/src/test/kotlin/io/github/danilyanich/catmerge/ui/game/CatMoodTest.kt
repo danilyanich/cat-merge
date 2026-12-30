@@ -1,5 +1,6 @@
 package io.github.danilyanich.catmerge.ui.game
 
+import androidx.compose.ui.geometry.Offset
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameEngine
@@ -12,6 +13,42 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatMoodTest {
+  @Test fun aRestingCatWatchesInScreenSpaceOnlyWhenTheDropperMoves() {
+    val engine = GameEngine(seed = 7)
+    val cat = engine.spawn(kitten, 2f, kitten.radius)
+    engine.advance(1.5f)
+    val effects = CatAnimations()
+    effects.update(2.6f, engine)
+    val pose = checkNotNull(effects.motion(cat.id))
+    assertEquals(Offset.Zero, pose.gaze)
+    engine.aim(9f)
+    effects.update(0.01f, engine)
+    assertTrue(pose.gaze.x > 0 && pose.gaze.y < 0)
+    pose.update(cat.id, 2.61, CatFace.Idle, Offset(7f, -13f), Math.PI.toFloat())
+    assertTrue(pose.gaze.x < 0 && pose.gaze.y > 0)
+    effects.update(0.8f, engine)
+    assertEquals(Offset.Zero, pose.gaze)
+  }
+
+  @Test fun gesturesAreRareAndEarsMoveIndependently() {
+    val motion = IdleMotion()
+    var left = 0
+    var right = 0
+    var yawns = 0
+    var sneezes = 0
+    var stretches = 0
+    repeat(7800) {
+      val face = motion.update(3, it / 100.0, CatFace.Idle, Offset.Zero, 0f)
+      if (motion.left > 0 && motion.right == 0f) left++
+      if (motion.right > 0 && motion.left == 0f) right++
+      if (face == CatFace.Yawn) yawns++
+      if (motion.stretch < 0) sneezes++
+      if (motion.stretch > 0.06f) stretches++
+    }
+    assertTrue(left in 1..300 && right in 1..300)
+    assertTrue(yawns in 1..90 && sneezes in 1..90 && stretches in 1..90)
+  }
+
   @Test fun blinkDeadlinesAlternateAcrossAllPortraits() {
     for (seed in 1..11) {
       var time = 0.0

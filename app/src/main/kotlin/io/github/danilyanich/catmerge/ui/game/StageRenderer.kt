@@ -62,6 +62,8 @@ internal fun DrawScope.drawStage(
         pivotY = 1f
       }
     }
+    val motion = animations.motion(cat.id)
+    val stretch = motion?.stretch ?: 0f
     drawCat(
       sprites = sprites,
       tier = cat.tier,
@@ -69,9 +71,12 @@ internal fun DrawScope.drawStage(
       radius = cat.radius * layout.scale,
       angle = cat.drawAngle(alpha),
       face = face,
-      scaleX = scaleX,
-      scaleY = scaleY,
+      scaleX = scaleX - 0.65f * stretch,
+      scaleY = scaleY + stretch,
       pivotY = pivotY,
+      gaze = motion?.gaze ?: Offset.Zero,
+      leftEar = motion?.left ?: 0f,
+      rightEar = motion?.right ?: 0f,
     )
   }
   drawYarnLine(engine, paths)
