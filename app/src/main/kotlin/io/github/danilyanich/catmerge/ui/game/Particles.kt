@@ -62,9 +62,9 @@ internal class Particles(seed: Long = 1L) {
   var flash = 0f
     private set
 
-  fun onEvent(event: GameEvent) {
+  fun onEvent(event: GameEvent, intensity: Int) {
     when (event) {
-      is GameEvent.Merged -> mergeBurst(event)
+      is GameEvent.Merged -> mergeBurst(event, intensity)
       is GameEvent.LionsVanished -> lionCelebration(event)
       is GameEvent.Landed -> {
         if (event.speed > DUST_MIN_SPEED) dustPuff(event)
@@ -135,13 +135,17 @@ internal class Particles(seed: Long = 1L) {
     flash = 0f
   }
 
-  private fun mergeBurst(event: GameEvent.Merged) {
+  private fun mergeBurst(event: GameEvent.Merged, intensity: Int) {
     val radius = event.tier.radius
-    particles += Particle(Kind.Ring, event.x, event.y, 0f, 0f, size = radius, color = Color.White, life = 0.35f)
-    val count = 6 + event.tier.level / 2
+    val scale = 1f + 0.1f * intensity
+    particles += Particle(Kind.Ring, event.x, event.y, 0f, 0f, size = radius * scale, color = Color.White, life = 0.35f)
+    if (intensity >= 2) {
+      particles += Particle(Kind.Ring, event.x, event.y, 0f, 0f, size = radius, color = SparkleYellow, life = 0.5f)
+    }
+    val count = 6 + event.tier.level / 2 + intensity * 3
     repeat(count) { index ->
       val angle = (index + random.nextFloat() * 0.6f) / count * 2 * PI.toFloat()
-      val speed = (2.5f + random.nextFloat() * 2.5f) * (0.7f + radius * 0.3f)
+      val speed = (2.5f + random.nextFloat() * 2.5f) * (0.7f + radius * 0.3f) * scale
       val kind = BurstKinds[index % BurstKinds.size]
       particles +=
         Particle(
@@ -150,7 +154,7 @@ internal class Particles(seed: Long = 1L) {
           y = event.y + sin(angle) * radius * 0.6f,
           vx = cos(angle) * speed,
           vy = sin(angle) * speed + 1.5f,
-          size = 0.34f * (0.8f + radius * 0.25f) * (0.8f + random.nextFloat() * 0.4f),
+          size = 0.34f * (0.8f + radius * 0.25f) * (0.8f + random.nextFloat() * 0.4f) * scale,
           color = burstColor(kind),
           life = 0.9f + random.nextFloat() * 0.3f,
           gravity = if (kind == Kind.Sparkle) 3f else -1.5f,

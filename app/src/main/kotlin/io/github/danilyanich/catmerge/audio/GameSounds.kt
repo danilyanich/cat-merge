@@ -10,12 +10,11 @@ interface GameSounds {
   var muted: Boolean
   fun music(mode: MusicMode)
 
-  fun onEvent(event: GameEvent)
+  fun onEvent(event: GameEvent, intensity: Int = 0)
 
   /** The game just ended with a new best score. */
   fun onNewBest()
   fun onRecordCrossed()
-  fun resetChain()
 
   fun onPet(tier: CatTier)
   fun onDiscovery(tier: CatTier)

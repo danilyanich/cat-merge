@@ -24,14 +24,14 @@ internal class CatAnimations {
   fun landing(id: Int) = cats[id]?.landing
   fun face(id: Int) = cats[id]?.face ?: CatFace.Idle
 
-  fun onEvent(event: GameEvent, state: GameState) {
+  fun onEvent(event: GameEvent, state: GameState, intensity: Int = 0) {
     if (event == GameEvent.WarningEnded) relievedUntil = state.time + 0.65
     if (event == GameEvent.WarningStarted) relievedUntil = 0.0
     if (event is GameEvent.Landed) {
       val animation = cats.getOrPut(event.catId) { Animation() }
       animation.landing = Landing(state.time, (event.speed / 16f).coerceIn(0f, 1f))
     }
-    particles.onEvent(event)
+    particles.onEvent(event, intensity)
   }
 
   fun update(seconds: Float, state: GameState) {

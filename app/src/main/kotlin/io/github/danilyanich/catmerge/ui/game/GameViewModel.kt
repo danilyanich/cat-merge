@@ -35,6 +35,7 @@ class GameViewModel(
   /** Particles and landing squashes. */
   val state: GameState get() = engine
   internal val animations = CatAnimations()
+  private val chain = MergeChain()
 
   /** Counts updates. The stage reads it while drawing, so it redraws after every update. */
   var frame by mutableLongStateOf(0L)
@@ -113,10 +114,11 @@ class GameViewModel(
     for (event in engine.drainEvents()) {
       val previous = collection
       collection = previous.record(event)
-      animations.onEvent(event, engine)
+      val intensity = if (event is GameEvent.Merged) chain.merge(lastFrameNanos) else 0
+      animations.onEvent(event, engine, intensity)
       if (event == GameEvent.WarningStarted || event == GameEvent.WarningEnded) updateMusic()
       if (event is GameEvent.GameOver) sounds.music(MusicMode.Off)
-      sounds.onEvent(event)
+      sounds.onEvent(event, intensity)
       if (collection.counts.size > previous.counts.size) {
         when (event) {
           is GameEvent.Dropped -> discover(event.tier, event.x, engine.config.dropY)
@@ -161,6 +163,7 @@ class GameViewModel(
   fun pause() {
     if (screen != Screen.Playing) return
     screen = Screen.Paused
+    chain.reset()
     updateMusic()
     save()
   }
@@ -196,7 +199,7 @@ class GameViewModel(
 
   fun restart() {
     keepRecord()
-    sounds.resetChain()
+    chain.reset()
     engine.restart()
     lastSaveTime = 0.0
     animations.clear()

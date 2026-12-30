@@ -25,14 +25,15 @@ class GameViewModelTest {
     var newBest = 0
     var twinkles = 0
     override fun onRecordCrossed() { twinkles++ }
-    override fun resetChain() = Unit
+    val intensities = mutableListOf<Int>()
     val discoveries = mutableListOf<CatTier>()
     override fun onDiscovery(tier: CatTier) {
       discoveries += tier
     }
 
-    override fun onEvent(event: GameEvent) {
+    override fun onEvent(event: GameEvent, intensity: Int) {
       events += event
+      if (event is GameEvent.Merged) intensities += intensity
     }
 
     override fun onNewBest() {
@@ -56,6 +57,27 @@ class GameViewModelTest {
 
   private companion object {
     const val FRAME_NANOS = 11_111_111L
+  }
+
+  @Test fun simultaneousMergesBuildOneChainEvenWhenMutedAndRestartResetsIt() {
+    val engine = GameEngine(seed = 6)
+    val sounds = RecordingSounds()
+    val game = GameViewModel(engine, sounds, InMemoryGameStore())
+    game.toggleSound()
+    game.play()
+    fun pair(x: Float) {
+      engine.spawn(CatTier.BLACK_KITTEN, x, 0.42f)
+      engine.spawn(CatTier.BLACK_KITTEN, x + 0.83f, 0.42f)
+    }
+    pair(1f)
+    pair(6f)
+    game.runFrames(0.05f)
+    val rings = game.animations.particles.items.filter { it.kind == Particles.Kind.Ring }
+    assertTrue(rings[1].size > rings[0].size)
+    game.restart()
+    pair(4f)
+    game.runFrames(0.05f)
+    assertEquals(listOf(0, 1, 0), sounds.intensities)
   }
 
   @Test fun theRefillFreezesOnPauseAndResumesFromTheSavedPosition() {

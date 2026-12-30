@@ -15,12 +15,6 @@ internal interface SoundOutput {
 internal class SoundDirector(private val output: SoundOutput, private val nowMillis: () -> Long) : GameSounds {
   private var lastMeow: Long? = null
   private var lastPurr: Long? = null
-  private var lastPop: Long? = null
-  private var chain = 0
-
-  override fun resetChain() {
-    lastPop = null
-  }
 
   override fun onRecordCrossed() {
     if (!muted) play(SynthSound.Twinkle, volume = 0.55f)
@@ -29,17 +23,14 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
   override var muted: Boolean = false
   override fun music(mode: MusicMode) = output.music(mode)
 
-  override fun onEvent(event: GameEvent) {
+  override fun onEvent(event: GameEvent, intensity: Int) {
     if (muted) return
     when (event) {
       is GameEvent.Dropped -> play(SynthSound.Drop, volume = 0.45f, rate = 0.95f + Random.nextFloat() * 0.1f)
       is GameEvent.Landed ->
         play(SynthSound.Land, volume = (event.speed / 18f).coerceIn(0.15f, 0.7f), rate = thumpRate(event.tier))
       is GameEvent.Merged -> {
-        val now = nowMillis()
-        chain = if (lastPop?.let { now - it < 600 } == true) (chain + 1).coerceAtMost(POP_RATES.lastIndex) else 0
-        lastPop = now
-        play(SynthSound.Pop, volume = 0.6f, rate = POP_RATES[chain])
+        play(SynthSound.Pop, volume = 0.6f, rate = POP_RATES[intensity.coerceIn(POP_RATES.indices)])
         meow(event.tier)
         if (event.tier == CatTier.LION) play(SynthSound.Chime, volume = 0.8f)
       }

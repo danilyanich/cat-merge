@@ -2,6 +2,7 @@ package io.github.danilyanich.catmerge.audio
 
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEvent
+import io.github.danilyanich.catmerge.ui.game.MergeChain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,12 +48,13 @@ class SoundDirectorTest {
 
   @Test
   fun consecutivePopsRiseUntilAnOctaveThenReset() {
+    val chain = MergeChain()
     repeat(7) {
-      director.onEvent(merge)
+      director.onEvent(merge, chain.merge(now * 1_000_000))
       now += 599
     }
     now++
-    director.onEvent(merge)
+    director.onEvent(merge, chain.merge(now * 1_000_000))
     assertTrue(rates.take(6).zipWithNext().all { (a, b) -> b > a })
     assertEquals(listOf(2f, 2f, 1f), rates.takeLast(3))
   }

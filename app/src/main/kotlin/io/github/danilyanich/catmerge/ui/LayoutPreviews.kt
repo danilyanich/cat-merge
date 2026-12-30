@@ -85,6 +85,21 @@ internal fun LayoutRecovery() {
 
 @LayoutSizes
 @Composable
+internal fun LayoutChain() {
+  val engine = remember { previewEngine() }
+  val effects = remember {
+    CatAnimations().apply {
+      engine.cats.take(3).forEachIndexed { index, cat ->
+        onEvent(GameEvent.Merged(cat.id, cat.tier, cat.x, cat.y, cat.tier.points), engine, intensity = index + 3)
+        update(0.1f, engine)
+      }
+    }
+  }
+  PreviewScreen(engine, effects, previewState(engine, Screen.Playing))
+}
+
+@LayoutSizes
+@Composable
 internal fun LayoutPaused() = PausedPreview()
 
 /** A fresh round: the box is empty, so the pause card has no restart button. */
