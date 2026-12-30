@@ -29,10 +29,15 @@ class PreferencesGameStore(context: Context) : GameStore {
   private val preferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
   override var collection: CatCollection
-    get() = decodeCollection(preferences.getString("cat_counts", null), preferences.getBoolean("new_cats", false))
+    get() = decodeCollection(
+      preferences.getString("cat_counts", null),
+      preferences.getBoolean("new_cats", false),
+      preferences.getString("latest_cat", null),
+    )
     set(value) = preferences.edit {
       putString("cat_counts", encodeCollection(value))
       putBoolean("new_cats", value.unseen)
+      putString("latest_cat", value.latest?.name)
     }
 
   override var bestScore: Int
@@ -64,7 +69,7 @@ class PreferencesGameStore(context: Context) : GameStore {
 
 internal fun encodeCollection(value: CatCollection) = Json.encodeToString(value.counts.mapKeys { it.key.name })
 
-internal fun decodeCollection(text: String?, unseen: Boolean): CatCollection {
+internal fun decodeCollection(text: String?, unseen: Boolean, latest: String? = null): CatCollection {
   if (text == null) return CatCollection()
   val json = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return CatCollection()
   val counts = buildMap {
@@ -73,7 +78,9 @@ internal fun decodeCollection(text: String?, unseen: Boolean): CatCollection {
       if (count >= 0) put(tier, count)
     }
   }
-  return CatCollection(counts, unseen && counts.isNotEmpty())
+  // Older saves have a dot but no discovery order. Show the largest unlocked cat in that case.
+  val discovered = counts.keys.find { it.name == latest } ?: counts.keys.maxOrNull()
+  return CatCollection(counts, unseen && counts.isNotEmpty(), discovered)
 }
 
 private val SaveJson = Json {

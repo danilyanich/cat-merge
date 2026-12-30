@@ -6,6 +6,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CatCollectionTest {
+  @Test fun anOlderHigherTierDoesNotReplaceTheLatestDiscovery() {
+    val ginger = CatTier.GINGER_TABBY
+    val black = CatTier.BLACK_KITTEN
+    val cats = CatCollection().discover(ginger).discover(black).discover(ginger)
+    assertEquals(black, cats.latest)
+    val text = encodeCollection(cats)
+    assertEquals(cats, decodeCollection(text, true, black.name))
+    assertEquals(ginger, decodeCollection(text, true).latest)
+    assertEquals(ginger, decodeCollection(text, true, "LION").latest)
+    val white = cats.record(GameEvent.Merged(5, CatTier.WHITE_KITTEN, 4f, 1f, 10))
+    assertEquals(CatTier.WHITE_KITTEN, white.latest)
+    assertEquals(1, white.counts[black])
+  }
+
   @Test
   fun onlyThePairEarnsOneCount() {
     val drop = GameEvent.Dropped(CatTier.BLACK_KITTEN, 4f)

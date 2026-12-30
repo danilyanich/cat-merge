@@ -77,7 +77,7 @@ fun GameScreen(viewModel: GameViewModel) {
     MenuScreen(
       tier = viewModel.collection.counts.keys.maxOrNull() ?: CatTier.GINGER_TABBY,
       best = maxOf(viewModel.bestScore, viewModel.score),
-      unseen = viewModel.collection.unseen,
+      discovery = viewModel.collection.latest.takeIf { viewModel.collection.unseen },
       soundOn = viewModel.soundOn,
       musicOn = viewModel.musicOn,
       onToggleMusic = viewModel::toggleMusic,

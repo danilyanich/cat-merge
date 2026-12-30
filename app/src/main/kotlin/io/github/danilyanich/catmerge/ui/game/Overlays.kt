@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -16,7 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.art.CatFace
+import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.ButtonCardboard
 import io.github.danilyanich.catmerge.ui.theme.Cardboard
@@ -69,6 +69,7 @@ import io.github.danilyanich.catmerge.ui.theme.RoomWall
 import io.github.danilyanich.catmerge.ui.theme.WarningRed
 import io.github.danilyanich.catmerge.ui.theme.Yarn
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -262,23 +263,42 @@ internal fun RoundIconButton(
   background: Color,
   tint: Color,
   modifier: Modifier = Modifier,
+  portrait: CatTier? = null,
 ) {
   val interaction = remember { MutableInteractionSource() }
-  val pressed by interaction.collectIsPressedAsState()
-  val scale by animateFloatAsState(if (pressed) 0.88f else 1f, label = "press")
+  val scale = remember { Animatable(1f) }
+  LaunchedEffect(interaction) {
+    interaction.interactions.collectLatest { event ->
+      when (event) {
+        is PressInteraction.Press -> scale.animateTo(0.88f, tween(80))
+        is PressInteraction.Release, is PressInteraction.Cancel -> {
+          // A short tap can begin and end between two frames.
+          if (event is PressInteraction.Release && scale.value > 0.94f) scale.snapTo(0.94f)
+          scale.animateTo(1f, tween(180))
+        }
+      }
+    }
+  }
   Box(
     modifier
       .square(size)
+      .clickable(interactionSource = interaction, indication = null, onClick = onClick)
       .graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        scaleX = scale.value
+        scaleY = scale.value
       }
       .clip(CircleShape)
-      .background(background)
-      .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+      .background(background),
     contentAlignment = Alignment.Center,
   ) {
-    GameIconView(icon, tint, Modifier.fillMaxSize(0.62f))
+    if (portrait == null) {
+      GameIconView(icon, tint, Modifier.fillMaxSize(0.62f))
+    } else {
+      val sprites = remember { CatSprites() }
+      Canvas(Modifier.fillMaxSize()) {
+        drawCat(sprites, portrait, center, this.size.minDimension * 0.32f, face = CatFace.Happy)
+      }
+    }
   }
 }
 

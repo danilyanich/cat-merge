@@ -26,6 +26,7 @@ internal fun CatPortrait(
   locked: Boolean,
   onPet: (CatTier) -> Unit,
   onPoke: (CatTier) -> Unit,
+  onImpact: () -> Unit = {},
 ) {
   val sprites = remember { CatSprites() }
   if (locked) {
@@ -44,6 +45,7 @@ internal fun CatPortrait(
   val start = remember(pet) { TimeSource.Monotonic.markNow() }
   var clock by remember(pet) { mutableDoubleStateOf(0.0) }
   var gesture by remember(pet) { mutableIntStateOf(0) }
+  val impact by rememberUpdatedState(onImpact)
   LaunchedEffect(pet, gesture) {
     var previous = start.elapsedNow().inWholeNanoseconds
     while (true) {
@@ -53,7 +55,9 @@ internal fun CatPortrait(
         delay(((nextBlinkAt(tier.level, clock) - clock) * 1000).toLong() + 1)
       }
       val now = start.elapsedNow().inWholeNanoseconds
+      val age = pet.reactionAge
       pet.advance(((now - previous) / 1e9).coerceIn(0.0, 0.1).toFloat())
+      if (lands(tier, age, pet.reactionAge)) impact()
       previous = now
       clock = now / 1e9
     }
@@ -62,6 +66,7 @@ internal fun CatPortrait(
     modifier.pointerInput(pet) {
       awaitEachGesture {
         val down = awaitFirstDown()
+        if (down.position.y > size.height * 0.7f) impact()
         pet.begin()
         gesture++
         try {

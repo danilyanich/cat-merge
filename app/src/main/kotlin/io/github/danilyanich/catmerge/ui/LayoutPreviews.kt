@@ -53,6 +53,18 @@ internal fun LayoutMenu() = MenuPreview()
 
 @LayoutSizes
 @Composable
+internal fun LayoutMenuJump() = MenuScreen(
+  CatTier.GINGER_TABBY, 1270, CatTier.WHITE_KITTEN, true, true, {}, {}, {}, {}, {}, {}, previewMillis = 310,
+)
+
+@LayoutSizes
+@Composable
+internal fun LayoutCushion() = MenuScreen(
+  CatTier.GINGER_TABBY, 1270, CatTier.WHITE_KITTEN, true, true, {}, {}, {}, {}, {}, {}, previewMillis = 770,
+)
+
+@LayoutSizes
+@Composable
 internal fun LayoutGallery() = GalleryPreview()
 
 @LayoutSizes
@@ -166,7 +178,7 @@ internal fun LayoutBigNumbersOver() = LargeFont {
 @LayoutSizes
 @Composable
 internal fun LayoutBigNumbersMenu() = LargeFont {
-  MenuScreen(CatTier.LION, 987654, true, true, true, {}, {}, {}, {}, {}, {})
+  MenuScreen(CatTier.LION, 987654, CatTier.LION, true, true, {}, {}, {}, {}, {}, {})
 }
 
 /** Every cat with a 3-digit count. */

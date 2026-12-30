@@ -5,6 +5,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PettingTest {
+  @Test fun aLongFrameThatCrossesALandingCompressesTheCushionOnce() {
+    fun impacts(tier: CatTier) = (0..10).count { lands(tier, it * 0.09f, (it + 1) * 0.09f) }
+    assertEquals(2, impacts(CatTier.BLACK_KITTEN))
+    assertEquals(1, impacts(CatTier.TIGER))
+    assertEquals(1, impacts(CatTier.PERSIAN))
+  }
+
   @Test
   fun strokingLeansAndLeavesHeartsThenSettles() {
     val pet = Petting()

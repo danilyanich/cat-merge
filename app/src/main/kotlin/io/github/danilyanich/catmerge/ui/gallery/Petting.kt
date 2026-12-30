@@ -88,6 +88,15 @@ internal data class PetPose(
 private const val REACTION_SECONDS = 0.64f
 private val Still = PetPose()
 
+internal fun lands(tier: CatTier, before: Float, after: Float): Boolean {
+  fun crosses(time: Float) = before < time && after >= time
+  return when (tier) {
+    CatTier.BLACK_KITTEN -> crosses(REACTION_SECONDS / 2) || crosses(REACTION_SECONDS)
+    CatTier.GINGER_TABBY, CatTier.TIGER -> crosses(REACTION_SECONDS)
+    else -> crosses(0.15f)
+  }
+}
+
 internal fun petPose(tier: CatTier, age: Float): PetPose {
   if (age >= REACTION_SECONDS) return Still
   val phase = age * PI / REACTION_SECONDS
