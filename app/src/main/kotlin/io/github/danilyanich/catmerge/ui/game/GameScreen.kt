@@ -178,6 +178,7 @@ internal fun GameScreenContent(
   state: HudState,
   actions: GameActions,
   victoryPreview: Float = 1f,
+  cardPreview: Float = 1f,
 ) {
   BoxWithConstraints(Modifier.fillMaxSize().background(RoomWall)) {
     val density = LocalDensity.current
@@ -238,7 +239,7 @@ internal fun GameScreenContent(
     }
 
     if (state.screen == Screen.Paused || state.screen == Screen.GameOver) {
-      CardTransition(layout.cardArea, state.screen, actions.onHome) { close ->
+      CardTransition(layout.cardArea, state.screen, actions.onHome, cardPreview) { close ->
         if (state.screen == Screen.Paused) {
           PauseOverlay(
             area = layout.cardArea,

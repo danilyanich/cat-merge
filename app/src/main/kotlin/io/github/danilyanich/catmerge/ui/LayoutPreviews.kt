@@ -136,6 +136,13 @@ internal fun LayoutChain() {
 @Composable
 internal fun LayoutPaused() = PausedPreview()
 
+@LayoutSizes
+@Composable
+internal fun LayoutPauseTransition() {
+  val engine = remember { previewEngine() }
+  PreviewScreen(engine, state = previewState(engine, Screen.Paused), cardPreview = 0.65f)
+}
+
 /** A fresh round: the box is empty, so the pause card has no restart button. */
 @LayoutSizes
 @Composable
@@ -155,6 +162,13 @@ internal fun LayoutGameOver() {
 @LayoutSizes
 @Composable
 internal fun LayoutGameOverBest() = GameOverPreview()
+
+@LayoutSizes
+@Composable
+internal fun LayoutGameOverTransition() {
+  val engine = remember { previewGameOverEngine() }
+  PreviewScreen(engine, state = previewState(engine, Screen.GameOver), victoryPreview = 0.12f, cardPreview = 0.65f)
+}
 
 @LayoutSizes
 @Composable

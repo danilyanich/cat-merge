@@ -153,8 +153,8 @@ internal class Twitch(tier: CatTier, radius: Float) {
   }
 
   fun draw(scope: DrawScope, left: Float, right: Float, body: DrawScope.() -> Unit) = with(scope) {
-    // The lion's round ears sit on its mane. Cover the originals with the mane first.
-    if (mane) drawMane(look, frame)
+    // Put the outline behind the ears so a twitch never adds a line across either ear.
+    if (mane) drawMane(look, frame) else drawPath(head, look.outline, style = stroke)
     ears.forEachIndexed { index, (outer, inner) ->
       val side = if (index == 0) -1 else 1
       val angle = if (index == 0) -left else right
@@ -165,7 +165,6 @@ internal class Twitch(tier: CatTier, radius: Float) {
       }
     }
     clipPath(head) { body() }
-    if (!mane) drawPath(head, look.outline, style = stroke)
   }
 }
 

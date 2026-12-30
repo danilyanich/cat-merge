@@ -217,6 +217,20 @@ class GameViewModelTest {
   }
 
   @Test
+  fun theVictoryPortraitIncludesDropsEvenIfNothingMerged() {
+    val config = GameConfig(dangerLineY = 0.6f, spawnWeights = listOf(0, 0, 0, 0, 1))
+    val game = GameViewModel(GameEngine(config, seed = 4), RecordingSounds(), InMemoryGameStore())
+    game.play()
+    game.drop()
+    game.runFrames(6f)
+    assertEquals(Screen.GameOver, game.screen)
+    assertEquals(0, game.score)
+    assertEquals(CatTier.SIAMESE, game.biggestTier)
+    game.restart()
+    assertNull(game.biggestTier)
+  }
+
+  @Test
   fun theGameOverKeepsANewBestScoreAndForgetsTheSave() {
     val store = InMemoryGameStore().apply { bestScore = 5 }
     val sounds = RecordingSounds()

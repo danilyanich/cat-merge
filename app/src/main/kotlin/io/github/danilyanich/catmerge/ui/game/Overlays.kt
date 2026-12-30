@@ -42,10 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -179,12 +181,14 @@ internal fun GameOverOverlay(
   onHome: () -> Unit,
   victoryPreview: Float,
 ) {
-  // A preview is one still frame, so it shows the buttons at once.
+  // During the victory animation the buttons have not appeared yet.
   val preview = LocalInspectionMode.current
-  var ready by remember { mutableStateOf(preview) }
+  var ready by remember { mutableStateOf(preview && victoryPreview >= 1f) }
   LaunchedEffect(Unit) {
-    delay(PLAY_AGAIN_DELAY_MILLIS)
-    ready = true
+    if (!preview) {
+      delay(PLAY_AGAIN_DELAY_MILLIS)
+      ready = true
+    }
   }
   val sizes = fitCard(area) { gameOverCardSize(it, portrait = biggestTier != null) }
   Card(sizes) {
@@ -413,10 +417,11 @@ internal fun CardTransition(
   area: PixelRect,
   screen: GameViewModel.Screen,
   onHome: () -> Unit,
+  cardPreview: Float,
   content: @Composable (close: (() -> Unit) -> Unit) -> Unit,
 ) {
   val preview = LocalInspectionMode.current
-  val progress = remember(screen) { Animatable(if (preview) 1f else 0f) }
+  val progress = remember(screen) { Animatable(if (preview) cardPreview else 0f) }
   var pending by remember(screen) { mutableStateOf<(() -> Unit)?>(null) }
   val close: (() -> Unit) -> Unit = { action -> if (pending == null) pending = action }
   if (!preview) {
@@ -437,11 +442,13 @@ internal fun CardTransition(
       .drawBehind { drawRect(Ink.copy(alpha = 0.35f * progress.value)) }
       .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
   ) {
-    Box(Modifier.place(area).graphicsLayer {
-      alpha = progress.value
-      scaleX = 0.82f + 0.18f * progress.value
-      scaleY = scaleX
-    }, contentAlignment = Alignment.Center) {
+    // Scale only the drawing. The buttons keep their full touch areas throughout the transition.
+    Box(
+      Modifier.place(area).graphicsLayer { alpha = progress.value }.drawWithContent {
+        scale(0.82f + 0.18f * progress.value) { this@drawWithContent.drawContent() }
+      },
+      contentAlignment = Alignment.Center,
+    ) {
       content(close)
     }
     if (pending != null) {

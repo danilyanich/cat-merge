@@ -243,6 +243,10 @@ class GameViewModel(
 
   private fun onGameOver() {
     screen = Screen.GameOver
+    // The engine remembers merged tiers, even after a lion pair leaves. A drop can be larger.
+    biggestTier = engine.cats.fold(engine.biggestTier) { largest, cat ->
+      if (largest == null || cat.tier > largest) cat.tier else largest
+    }
     store.savedGame = null
     if (keepRecord()) {
       isNewBest = true
@@ -267,7 +271,7 @@ class GameViewModel(
     frame++
     score = engine.score
     nextTier = engine.nextTier
-    biggestTier = engine.biggestTier
+    if (!engine.isGameOver) biggestTier = engine.biggestTier
     hasProgress = engine.hasProgress
   }
 
