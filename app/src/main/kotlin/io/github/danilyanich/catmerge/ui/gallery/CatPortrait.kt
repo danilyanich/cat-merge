@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInspectionMode
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatSprites
@@ -42,24 +43,26 @@ internal fun CatPortrait(
   }
 
   val pet = remember(tier) { Petting() }
-  val start = remember(pet) { TimeSource.Monotonic.markNow() }
   var clock by remember(pet) { mutableDoubleStateOf(0.0) }
   var gesture by remember(pet) { mutableIntStateOf(0) }
   val impact by rememberUpdatedState(onImpact)
-  LaunchedEffect(pet, gesture) {
-    var previous = start.elapsedNow().inWholeNanoseconds
-    while (true) {
-      if (pet.moving) {
-        withFrameNanos { }
-      } else {
-        delay(((nextBlinkAt(tier.level, clock) - clock) * 1000).toLong() + 1)
+  if (!LocalInspectionMode.current) {
+    val start = remember(pet) { TimeSource.Monotonic.markNow() }
+    LaunchedEffect(pet, gesture) {
+      var previous = start.elapsedNow().inWholeNanoseconds
+      while (true) {
+        if (pet.moving) {
+          withFrameNanos { }
+        } else {
+          delay(((nextBlinkAt(tier.level, clock) - clock) * 1000).toLong() + 1)
+        }
+        val now = start.elapsedNow().inWholeNanoseconds
+        val age = pet.reactionAge
+        pet.advance(((now - previous) / 1e9).coerceIn(0.0, 0.1).toFloat())
+        if (lands(tier, age, pet.reactionAge)) impact()
+        previous = now
+        clock = now / 1e9
       }
-      val now = start.elapsedNow().inWholeNanoseconds
-      val age = pet.reactionAge
-      pet.advance(((now - previous) / 1e9).coerceIn(0.0, 0.1).toFloat())
-      if (lands(tier, age, pet.reactionAge)) impact()
-      previous = now
-      clock = now / 1e9
     }
   }
   Canvas(

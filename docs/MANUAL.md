@@ -1000,8 +1000,9 @@ The script renders the previews in
 | Foldable | 750 × 832 | 2 |
 | Idea Tab Plus | 941 × 1506 | 1.75; the renderer knows only standard densities, and the tablet's 1.7 is none |
 
-The renderer leaves the camera hole of the S25 out of the picture, but it reports the hole to the
-layout, like the real phone.
+Each preview shows a fixed frame. The portrait eyes and the rays behind a new record stay still
+so that two renders can be compared. The renderer leaves the camera hole of the S25 out of the
+picture, but it reports the hole to the layout, like the real phone.
 
 The renders of each commit go into their own folder in `captures/layouts/`. The folder name holds
 the short hash and the subject of the commit, for example

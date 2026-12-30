@@ -380,11 +380,13 @@ private fun ConfirmRestartButton(onRestart: () -> Unit, size: Dp) {
 @Composable
 private fun SunBurst(modifier: Modifier) {
   var turn by remember { mutableFloatStateOf(0f) }
-  LaunchedEffect(Unit) {
-    val start = TimeSource.Monotonic.markNow()
-    while (true) {
-      delay(33)
-      turn = (start.elapsedNow().inWholeMilliseconds % 8000) * 0.045f
+  if (!LocalInspectionMode.current) {
+    LaunchedEffect(Unit) {
+      val start = TimeSource.Monotonic.markNow()
+      while (true) {
+        delay(33)
+        turn = (start.elapsedNow().inWholeMilliseconds % 8000) * 0.045f
+      }
     }
   }
   Canvas(modifier) {
