@@ -5,8 +5,10 @@ import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.game.GameEvent
 import io.github.danilyanich.catmerge.game.advance
+import io.github.danilyanich.catmerge.game.advanceUntil
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +52,23 @@ class EffectsTest {
       effects.update(0.4f, engine)
       assertTrue(effects.face(near.id) != CatFace.Surprised)
     }
+  }
+
+  @Test
+  fun aHeavyLandingStartlesTheTopKittenButNotTheOneUnderIt() {
+    val config = GameConfig(dropJitter = 0f, spawnWeights = listOf(0, 0, 0, 0, 1))
+    val pile = GameEngine(config, seed = 1)
+    val bottom = pile.spawn(CatTier.BLACK_KITTEN, 5f, CatTier.BLACK_KITTEN.radius)
+    val top = pile.spawn(CatTier.WHITE_KITTEN, 5f, bottom.top + CatTier.WHITE_KITTEN.radius)
+    pile.advance(1.5f)
+    pile.drop()
+    assertTrue(pile.advanceUntil { pile.cats.last().hasLanded })
+
+    val effects = CatAnimations()
+    for (event in pile.drainEvents()) effects.onEvent(event, pile)
+    effects.update(0f, pile)
+    assertEquals(CatFace.Surprised, effects.face(top.id))
+    assertNotEquals(CatFace.Surprised, effects.face(bottom.id))
   }
 
   @Test

@@ -39,7 +39,11 @@ internal class CatAnimations {
     if (event is GameEvent.Landed) {
       val animation = cats.getOrPut(event.catId) { Animation() }
       animation.landing = Landing(state.time, (event.speed / 16f).coerceIn(0f, 1f))
-      if (event.speed >= 14f) surpriseNeighbors(state, event.catId, event.x, event.y, event.tier.radius)
+      if (event.speed >= 14f) {
+        // Landed reports the bottom for the dust puff. Neighbor distances use both centers.
+        val radius = event.tier.radius
+        surpriseNeighbors(state, event.catId, event.x, event.y + radius, radius)
+      }
     }
     if (event is GameEvent.Merged) {
       surpriseNeighbors(state, event.catId, event.x, event.y, event.tier.radius)
