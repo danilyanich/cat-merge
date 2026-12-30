@@ -49,7 +49,7 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
       }
       GameEvent.WarningStarted -> play(SynthSound.UhOh, volume = 0.6f)
       is GameEvent.GameOver -> play(SynthSound.Lullaby, volume = 0.8f)
-      GameEvent.WarningEnded -> Unit
+      GameEvent.WarningEnded -> play(SynthSound.Relief, volume = 0.45f)
     }
   }
 

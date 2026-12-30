@@ -86,7 +86,7 @@ class SoundDirectorTest {
     director.onEvent(GameEvent.WarningEnded)
     director.onEvent(GameEvent.GameOver(30))
     director.onNewBest()
-    assertEquals(listOf("Drop", "Land", "UhOh", "Lullaby", "Chime"), cues)
+    assertEquals(listOf("Drop", "Land", "UhOh", "Relief", "Lullaby", "Chime"), cues)
   }
 
   @Test

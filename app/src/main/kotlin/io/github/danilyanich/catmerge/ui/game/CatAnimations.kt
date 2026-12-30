@@ -16,6 +16,7 @@ internal class CatAnimations {
 
   private val cats = mutableMapOf<Int, Animation>()
   private val random = Random(1)
+  private var relievedUntil = 0.0
   val particles = Particles()
   var clock = 0.0
     private set
@@ -24,6 +25,8 @@ internal class CatAnimations {
   fun face(id: Int) = cats[id]?.face ?: CatFace.Idle
 
   fun onEvent(event: GameEvent, state: GameState) {
+    if (event == GameEvent.WarningEnded) relievedUntil = state.time + 0.65
+    if (event == GameEvent.WarningStarted) relievedUntil = 0.0
     if (event is GameEvent.Landed) {
       val animation = cats.getOrPut(event.catId) { Animation() }
       animation.landing = Landing(state.time, (event.speed / 16f).coerceIn(0f, 1f))
@@ -36,7 +39,8 @@ internal class CatAnimations {
     particles.update(seconds)
     for (cat in state.cats) {
       val animation = cats.getOrPut(cat.id) { Animation() }
-      animation.face = catFace(cat, state.time, state.isWarning, state.isGameOver, clock)
+      val inDanger = state.isWarning && state.aboveYarn(cat)
+      animation.face = catFace(cat, state.time, inDanger, state.isGameOver, clock, state.time < relievedUntil)
       if (animation.face != CatFace.Sleepy) {
         animation.nextSnooze = Double.NaN
       } else if (animation.nextSnooze.isNaN()) {
@@ -50,6 +54,7 @@ internal class CatAnimations {
   }
 
   fun clear() {
+    relievedUntil = 0.0
     cats.clear()
     particles.clear()
   }

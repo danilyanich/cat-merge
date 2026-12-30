@@ -342,7 +342,7 @@ class GameEngine(
   }
 
   private fun updateWarning() {
-    val overLine = catsById.values.any { it.top > config.dangerLineY && !isInDropGrace(it) }
+    val overLine = catsById.values.any { aboveYarn(it) }
     if (overLine) {
       val wasVisible = isWarning
       warningElapsed += config.stepSeconds
@@ -357,7 +357,9 @@ class GameEngine(
     }
   }
 
-  private fun isInDropGrace(cat: Cat): Boolean =
+  override fun aboveYarn(cat: CatView): Boolean = cat.y + cat.radius > config.dangerLineY && !isInDropGrace(cat)
+
+  private fun isInDropGrace(cat: CatView): Boolean =
     cat.origin == Cat.Origin.Dropped && time - cat.bornAt < config.freshDropGraceSeconds
 
   private companion object {

@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextMeasurer
 import io.github.danilyanich.catmerge.game.Cat
 import io.github.danilyanich.catmerge.game.CatTier
@@ -12,6 +13,7 @@ import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.Ink
+import io.github.danilyanich.catmerge.ui.theme.WarningRed
 import kotlin.math.sin
 
 /**
@@ -34,6 +36,16 @@ internal fun DrawScope.drawStage(
   val alpha = engine.interpolation
   for (cat in engine.cats) {
     val face = animations.face(cat.id)
+    val center = Offset(layout.toScreenX(cat.drawX(alpha)), layout.toScreenY(cat.drawY(alpha)))
+    if (face == CatFace.Worried) {
+      val pulse = 0.5f + 0.5f * sin(engine.time.toFloat() * 14f)
+      drawCircle(
+        WarningRed.copy(alpha = 0.55f + 0.35f * pulse),
+        (cat.radius + 0.07f + 0.07f * pulse) * layout.scale,
+        center,
+        style = Stroke(width = 0.1f * layout.scale),
+      )
+    }
     var scaleX = 1f
     var scaleY = 1f
     var pivotY = 0f
@@ -53,7 +65,7 @@ internal fun DrawScope.drawStage(
     drawCat(
       sprites = sprites,
       tier = cat.tier,
-      center = Offset(layout.toScreenX(cat.drawX(alpha)), layout.toScreenY(cat.drawY(alpha))),
+      center = center,
       radius = cat.radius * layout.scale,
       angle = cat.drawAngle(alpha),
       face = face,

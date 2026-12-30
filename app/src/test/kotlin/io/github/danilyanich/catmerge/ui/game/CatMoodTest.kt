@@ -3,6 +3,7 @@ package io.github.danilyanich.catmerge.ui.game
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameEngine
+import io.github.danilyanich.catmerge.game.GameEvent
 import io.github.danilyanich.catmerge.game.advance
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import org.junit.Assert.assertEquals
@@ -43,12 +44,31 @@ class CatMoodTest {
   }
 
   @Test
-  fun everyCatWorriesDuringTheWarning() {
-    val engine = GameEngine(GameConfig(), seed = 2)
-    engine.spawn(kitten, 4f, kitten.radius)
-    engine.advance(1.5f)
+  fun onlyCatsThatCountTowardsTheWarningWorry() {
+    val engine = fullBox()
+    val effects = CatAnimations()
+    val above = engine.cats.filter { it.top > engine.config.dangerLineY }
+    assertTrue(above.size >= 2)
+    assertTrue(above.size < engine.cats.size)
+    engine.drop()
+    effects.update(0f, engine)
+    assertEquals(above, engine.cats.filter { effects.face(it.id) == CatFace.Worried })
+    assertTrue(previewGameOverEngine().isGameOver)
+  }
 
-    assertEquals(CatFace.Worried, engine.faceOf(warning = true))
+  @Test fun recoveryIsBriefAndDoesNotCarryIntoAnotherRound() {
+    val engine = previewEngine()
+    val effects = CatAnimations()
+    effects.onEvent(GameEvent.WarningEnded, engine)
+    effects.update(0f, engine)
+    assertTrue(engine.cats.all { effects.face(it.id) == CatFace.Happy })
+    engine.advance(0.8f)
+    effects.update(0f, engine)
+    assertTrue(engine.cats.none { effects.face(it.id) == CatFace.Happy })
+    effects.onEvent(GameEvent.WarningEnded, engine)
+    effects.clear()
+    effects.update(0f, engine)
+    assertTrue(engine.cats.none { effects.face(it.id) == CatFace.Happy })
   }
 
   @Test

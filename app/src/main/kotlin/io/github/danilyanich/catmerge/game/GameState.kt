@@ -11,6 +11,8 @@ interface GameState {
   val refillProgress: Float
   val aimX: Float
   val isWarning: Boolean
+  /** True when this cat counts towards the yarn timer, even during the silent lead-in. */
+  fun aboveYarn(cat: CatView): Boolean
   val warningProgress: Float
   val isGameOver: Boolean
   fun landingBottom(x: Float, radius: Float): Float

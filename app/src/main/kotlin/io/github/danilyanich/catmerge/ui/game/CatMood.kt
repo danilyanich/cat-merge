@@ -20,16 +20,21 @@ internal const val SURPRISED_FALL_SPEED = 5f
 
 private const val BLINK_SECONDS = 0.14
 
-/**
- * The face of a cat right now. The order matters: a fresh merge beats the warning, the warning
- * beats falling, and so on.
- */
-internal fun catFace(cat: CatView, time: Double, isWarning: Boolean, isGameOver: Boolean, idleTime: Double = time): CatFace =
+/** A cat that holds the pile above the yarn needs to stand out even if it just merged. */
+internal fun catFace(
+  cat: CatView,
+  time: Double,
+  inDanger: Boolean,
+  isGameOver: Boolean,
+  idleTime: Double = time,
+  relieved: Boolean = false,
+): CatFace =
   when {
     isGameOver -> CatFace.Sleepy
+    inDanger -> CatFace.Worried
     cat.origin == Cat.Origin.Merged && time - cat.bornAt < HAPPY_SECONDS -> CatFace.Happy
-    isWarning -> CatFace.Worried
     cat.vy < -SURPRISED_FALL_SPEED -> CatFace.Surprised
+    relieved -> CatFace.Happy
     !cat.restingSince.isNaN() && time - cat.restingSince > SLEEP_AFTER_SECONDS -> CatFace.Sleepy
     isBlinking(cat.id, idleTime) -> CatFace.Blink
     else -> CatFace.Idle

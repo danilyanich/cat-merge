@@ -9,8 +9,10 @@ import androidx.compose.ui.unit.Density
 import io.github.danilyanich.catmerge.game.CatCollection
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEngine
+import io.github.danilyanich.catmerge.game.GameEvent
 import io.github.danilyanich.catmerge.ui.gallery.GalleryPreview
 import io.github.danilyanich.catmerge.ui.gallery.GalleryScreen
+import io.github.danilyanich.catmerge.ui.game.CatAnimations
 import io.github.danilyanich.catmerge.ui.game.GameOverPreview
 import io.github.danilyanich.catmerge.ui.game.GameScreenPreview
 import io.github.danilyanich.catmerge.ui.game.GameScreenWarningPreview
@@ -72,6 +74,14 @@ internal fun LayoutRefill() {
 @LayoutSizes
 @Composable
 internal fun LayoutWarning() = GameScreenWarningPreview()
+
+@LayoutSizes
+@Composable
+internal fun LayoutRecovery() {
+  val engine = remember { previewEngine() }
+  val effects = remember { CatAnimations().apply { onEvent(GameEvent.WarningEnded, engine) } }
+  PreviewScreen(engine, effects, previewState(engine, Screen.Playing))
+}
 
 @LayoutSizes
 @Composable

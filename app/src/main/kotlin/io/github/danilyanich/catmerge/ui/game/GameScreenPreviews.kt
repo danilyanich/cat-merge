@@ -19,11 +19,25 @@ internal fun previewEngine(config: GameConfig = GameConfig()): GameEngine =
     aim(6.5f)
   }
 
-/**
- * The same pile at a real end of round: a low yarn line ends the game near the end of the setup, so
- * the cats sleep and the dropper is empty.
- */
-internal fun previewGameOverEngine(): GameEngine = previewEngine(GameConfig(dangerLineY = 4.3f, warningSeconds = 3.2f))
+/** Three layers of big cats on each side. Both towers reach the real yarn line. */
+internal fun fullBox(): GameEngine = GameEngine(seed = 4).apply {
+  repeat(3) { row ->
+    val left = if (row == 1) CatTier.PERSIAN else CatTier.TIGER
+    val right = if (row == 1) CatTier.TIGER else CatTier.PERSIAN
+    spawn(left, left.radius, 2.2f + row * 4.1f)
+    spawn(right, config.boxWidth - right.radius, 2.2f + row * 4.1f)
+  }
+  var floor = 0f
+  for (tier in listOf(CatTier.SIAMESE, CatTier.TUXEDO, CatTier.GINGER_TABBY, CatTier.SIAMESE,
+    CatTier.GRAY_TABBY, CatTier.TUXEDO, CatTier.WHITE_KITTEN)) {
+    spawn(tier, 5f, floor + tier.radius)
+    floor += 2f * tier.radius
+  }
+  repeat(270) { step() }
+  aim(3f)
+}
+
+internal fun previewGameOverEngine(): GameEngine = fullBox().apply { repeat(540) { step() } }
 
 internal fun previewState(
   engine: GameEngine,
@@ -38,7 +52,7 @@ internal fun previewState(
     score = score,
     bestScore = bestScore,
     nextTier = engine.nextTier,
-    biggestTier = CatTier.PERSIAN,
+    biggestTier = engine.cats.maxOfOrNull { it.tier },
     soundOn = true,
     isNewBest = isNewBest,
     hasProgress = hasProgress,
@@ -72,12 +86,8 @@ internal fun GameOverPreview() {
   PreviewScreen(engine, state = previewState(engine, Screen.GameOver, score = 5210, isNewBest = true))
 }
 
-/**
- * The same pile under a low yarn line, so the cats worry and the yarn turns red, plus a merge burst
- * in mid-flight. The long warning time keeps the game going during the setup.
- */
 internal fun previewWarningScene(): Pair<GameEngine, CatAnimations> {
-  val engine = previewEngine(GameConfig(dangerLineY = 4.3f, warningSeconds = 6f)).apply { aim(3f) }
+  val engine = fullBox()
   val animations = CatAnimations()
   animations.onEvent(GameEvent.Merged(catId = -1, tier = CatTier.CALICO, x = 5f, y = 7f, points = 210), engine)
   animations.update(0.25f, engine)
