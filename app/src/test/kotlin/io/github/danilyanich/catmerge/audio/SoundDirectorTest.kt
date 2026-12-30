@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.random.Random
 
 class SoundDirectorTest {
   @get:Rule val temp = TemporaryFolder()
@@ -22,7 +23,7 @@ class SoundDirectorTest {
       if (sound == SynthSound.Pop) rates += rate
     }
 
-    override fun meow(volume: Float, rate: Float) {
+    override fun meow(voice: Meow, volume: Float, rate: Float) {
       cues += "Meow"
     }
 
@@ -30,6 +31,25 @@ class SoundDirectorTest {
   }
   private val director = SoundDirector(output) { now }
   private val merge = GameEvent.Merged(1, CatTier.GRAY_TABBY, 1f, 1f, 30)
+
+  @Test fun everyBreedHasAChoiceAndAdjacentMeowsNeverRepeat() {
+    val voices = Voices(Random(73))
+    val calls = CatTier.entries.map { tier -> List(100) { voices.next(tier) } }
+    assertTrue(calls.all { it.distinct().size >= 2 })
+    assertTrue(calls.flatten().zipWithNext().none { (first, second) -> first == second })
+    assertEquals(Meow.entries.toSet(), calls.flatten().toSet())
+  }
+
+  @Test fun buttonsAndBreedResponsesRespectMute() {
+    director.onButton(false)
+    director.onPoke(CatTier.PERSIAN)
+    now += 800
+    director.onPet(CatTier.SIAMESE)
+    director.muted = true
+    director.onButton(true)
+    director.onEvent(GameEvent.WarningEnded)
+    assertEquals(listOf("Button", "Purr", "Meow"), cues)
+  }
 
   @Test
   fun pettingRespectsMuteAndSpacesPurrsAcrossCats() {

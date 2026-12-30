@@ -36,6 +36,7 @@ class GameViewModel(
   val state: GameState get() = engine
   internal val animations = CatAnimations()
   private val chain = MergeChain()
+  internal val feedback = TouchFeedback()
 
   /** Counts updates. The stage reads it while drawing, so it redraws after every update. */
   var frame by mutableLongStateOf(0L)
@@ -115,6 +116,7 @@ class GameViewModel(
       val previous = collection
       collection = previous.record(event)
       val intensity = if (event is GameEvent.Merged) chain.merge(lastFrameNanos) else 0
+      if (event is GameEvent.Merged || event is GameEvent.LionsVanished) feedback.request(TouchFeedback.Pulse.Merge)
       animations.onEvent(event, engine, intensity)
       if (event == GameEvent.WarningStarted || event == GameEvent.WarningEnded) updateMusic()
       if (event is GameEvent.GameOver) sounds.music(MusicMode.Off)
@@ -132,6 +134,7 @@ class GameViewModel(
   }
 
   private fun discover(tier: CatTier, x: Float, y: Float) {
+    feedback.request(TouchFeedback.Pulse.Discovery)
     animations.particles.sparkle(x, y, tier.radius)
     sounds.onDiscovery(tier)
   }
@@ -164,6 +167,7 @@ class GameViewModel(
     if (screen != Screen.Playing) return
     screen = Screen.Paused
     chain.reset()
+    feedback.clear()
     updateMusic()
     save()
   }
@@ -200,6 +204,7 @@ class GameViewModel(
   fun restart() {
     keepRecord()
     chain.reset()
+    feedback.clear()
     engine.restart()
     lastSaveTime = 0.0
     animations.clear()
@@ -221,6 +226,7 @@ class GameViewModel(
 
   fun pet(tier: CatTier) = sounds.onPet(tier)
   fun poke(tier: CatTier) = sounds.onPoke(tier)
+  fun button(back: Boolean) = sounds.onButton(back)
 
   fun aim(worldX: Float) {
     if (screen == Screen.Playing) engine.aim(worldX)

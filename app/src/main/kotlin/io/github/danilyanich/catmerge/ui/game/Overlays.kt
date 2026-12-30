@@ -297,6 +297,7 @@ internal fun RoundIconButton(
   portrait: CatTier? = null,
 ) {
   val interaction = remember { MutableInteractionSource() }
+  val sound = LocalButtonSound.current
   val scale = remember { Animatable(1f) }
   LaunchedEffect(interaction) {
     interaction.interactions.collectLatest { event ->
@@ -313,7 +314,10 @@ internal fun RoundIconButton(
   Box(
     modifier
       .square(size)
-      .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+      .clickable(interactionSource = interaction, indication = null) {
+        onClick()
+        sound(icon == GameIcon.Home || icon == GameIcon.Back || icon == GameIcon.Pause)
+      }
       .graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value

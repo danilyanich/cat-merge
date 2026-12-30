@@ -19,6 +19,7 @@ interface GameSounds {
   fun onPet(tier: CatTier)
   fun onDiscovery(tier: CatTier)
   fun onPoke(tier: CatTier)
+  fun onButton(back: Boolean)
 
   fun release()
 }

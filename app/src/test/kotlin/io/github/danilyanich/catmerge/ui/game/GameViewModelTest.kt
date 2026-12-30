@@ -43,6 +43,7 @@ class GameViewModelTest {
     override fun release() = Unit
     override fun onPet(tier: CatTier) = Unit
     override fun onPoke(tier: CatTier) = Unit
+    override fun onButton(back: Boolean) = Unit
   }
 
   private var clock = 1_000_000_000L
@@ -74,10 +75,30 @@ class GameViewModelTest {
     game.runFrames(0.05f)
     val rings = game.animations.particles.items.filter { it.kind == Particles.Kind.Ring }
     assertTrue(rings[1].size > rings[0].size)
+    assertEquals(TouchFeedback.Pulse.Discovery, game.feedback.take(clock))
     game.restart()
     pair(4f)
     game.runFrames(0.05f)
     assertEquals(listOf(0, 1, 0), sounds.intensities)
+  }
+
+  @Test fun pulsesFavorDiscoveryAndNeverQueueUpAfterAChainOrPause() {
+    val feedback = TouchFeedback()
+    feedback.request(TouchFeedback.Pulse.Merge)
+    feedback.request(TouchFeedback.Pulse.Discovery)
+    feedback.request(TouchFeedback.Pulse.Merge)
+    assertEquals(TouchFeedback.Pulse.Discovery, feedback.take(0L))
+    feedback.request(TouchFeedback.Pulse.Merge)
+    assertNull(feedback.take(179_999_999L))
+    assertNull(feedback.take(180_000_000L))
+    feedback.request(TouchFeedback.Pulse.Merge)
+    assertEquals(TouchFeedback.Pulse.Merge, feedback.take(180_000_000L))
+
+    val game = GameViewModel(GameEngine(seed = 6), RecordingSounds(), InMemoryGameStore())
+    game.play()
+    game.drop()
+    game.pause()
+    assertNull(game.feedback.take(clock))
   }
 
   @Test fun theRefillFreezesOnPauseAndResumesFromTheSavedPosition() {

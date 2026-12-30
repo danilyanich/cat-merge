@@ -13,6 +13,7 @@ import kotlin.random.Random
 
 /** The sounds that the game synthesizes itself, so they need no recordings. */
 internal enum class SynthSound(val fileName: String) {
+  Button("button"),
   Purr("purr"),
   /** A soft "plip" when a cat leaves the dropper. */
   Drop("drop"),
@@ -40,6 +41,7 @@ internal object SoundSynth {
 
   fun render(sound: SynthSound): ShortArray =
     when (sound) {
+      SynthSound.Button -> toPcm(sweep(0.075, from = 520.0, to = 760.0, decay = 0.014), peak = 0.42)
       SynthSound.Purr -> toPcm(purr(), peak = 0.65)
       SynthSound.Drop -> toPcm(sweep(0.08, from = 900.0, to = 450.0, decay = 0.022), peak = 0.55)
       SynthSound.Land -> toPcm(thump(), peak = 0.75)

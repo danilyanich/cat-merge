@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,8 +55,17 @@ import io.github.danilyanich.catmerge.ui.theme.Sizes
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
+internal val LocalButtonSound = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
+  CompositionLocalProvider(LocalButtonSound provides viewModel::button) {
+    GameContent(viewModel)
+  }
+}
+
+@Composable
+private fun GameContent(viewModel: GameViewModel) {
   // Leaving the app pauses and saves the game.
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onAppHidden() }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAppVisible() }
@@ -89,9 +100,12 @@ fun GameScreen(viewModel: GameViewModel) {
     )
     return
   }
-  LaunchedEffect(viewModel, viewModel.screen) {
+  LaunchedEffect(viewModel, viewModel.screen, view) {
     while (true) {
-      withFrameNanos(viewModel::onFrame)
+      withFrameNanos { time ->
+        viewModel.onFrame(time)
+        viewModel.feedback.take(time)?.let { view.playPulse(it) }
+      }
       if (viewModel.screen != Screen.Playing) delay(25)
     }
   }

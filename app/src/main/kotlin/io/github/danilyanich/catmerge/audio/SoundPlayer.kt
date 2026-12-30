@@ -8,7 +8,7 @@ import io.github.danilyanich.catmerge.R
 import java.io.IOException
 import kotlinx.coroutines.*
 
-/** Android playback for synthesized cues and the two CC0 recordings in CREDITS.md. */
+/** Android playback for synthesized cues and the recordings in CREDITS.md. */
 internal class SoundPlayer(context: Context) : SoundOutput {
   private val pool =
     SoundPool.Builder()
@@ -21,7 +21,17 @@ internal class SoundPlayer(context: Context) : SoundOutput {
       )
       .build()
 
-  private val meows = listOf(pool.load(context, R.raw.meow_soft, 1), pool.load(context, R.raw.meow_young, 1))
+  private val meows = Meow.entries.associateWith { voice ->
+    val resource = when (voice) {
+      Meow.Soft -> R.raw.meow_soft
+      Meow.Young -> R.raw.meow_young
+      Meow.Bright -> R.raw.meow_bright
+      Meow.Chirp -> R.raw.meow_chirp
+      Meow.Plea -> R.raw.meow_plea
+      Meow.Siamese -> R.raw.meow_siamese
+    }
+    pool.load(context, resource, 1)
+  }
   private val synth = mutableMapOf<SynthSound, Int>()
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private val player = MusicPlayer()
@@ -53,8 +63,8 @@ internal class SoundPlayer(context: Context) : SoundOutput {
     }
   }
 
-  override fun meow(volume: Float, rate: Float) {
-    pool.play(meows.random(), volume, volume, 1, 0, rate)
+  override fun meow(voice: Meow, volume: Float, rate: Float) {
+    pool.play(meows.getValue(voice), volume, volume, 1, 0, rate)
   }
 
   override fun play(sound: SynthSound, volume: Float, rate: Float) {

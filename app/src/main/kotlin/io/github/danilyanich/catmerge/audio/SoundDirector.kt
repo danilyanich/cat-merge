@@ -7,7 +7,7 @@ import kotlin.random.Random
 internal interface SoundOutput {
   fun music(mode: MusicMode)
   fun play(sound: SynthSound, volume: Float, rate: Float)
-  fun meow(volume: Float, rate: Float)
+  fun meow(voice: Meow, volume: Float, rate: Float)
   fun release()
 }
 
@@ -15,6 +15,11 @@ internal interface SoundOutput {
 internal class SoundDirector(private val output: SoundOutput, private val nowMillis: () -> Long) : GameSounds {
   private var lastMeow: Long? = null
   private var lastPurr: Long? = null
+  private val voices = Voices()
+
+  override fun onButton(back: Boolean) {
+    if (!muted) play(SynthSound.Button, volume = 0.4f, rate = if (back) 0.8f else 1.1f)
+  }
 
   override fun onRecordCrossed() {
     if (!muted) play(SynthSound.Twinkle, volume = 0.55f)
@@ -75,7 +80,7 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
     val now = nowMillis()
     lastMeow?.let { if (now - it < MEOW_GAP_MILLIS) return }
     lastMeow = now
-    output.meow(MEOW_VOLUME, rate)
+    output.meow(voices.next(tier), MEOW_VOLUME, rate)
   }
 
   private fun play(sound: SynthSound, volume: Float, rate: Float = 1f) {
