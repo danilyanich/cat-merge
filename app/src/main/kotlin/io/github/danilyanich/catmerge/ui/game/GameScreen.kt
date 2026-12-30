@@ -59,7 +59,7 @@ fun GameScreen(viewModel: GameViewModel) {
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onAppHidden() }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAppVisible() }
   // During play, the back button pauses instead of leaving the app.
-  BackHandler(enabled = viewModel.screen != Screen.Menu) {
+  BackHandler(enabled = viewModel.screen == Screen.Playing || viewModel.screen == Screen.Gallery) {
     if (viewModel.screen == Screen.Playing) viewModel.pause() else viewModel.home()
   }
   // The screen stays on only during play, so a forgotten tablet still goes to sleep.
@@ -163,6 +163,7 @@ internal fun GameScreenContent(
   frame: () -> Long,
   state: HudState,
   actions: GameActions,
+  victoryPreview: Float = 1f,
 ) {
   BoxWithConstraints(Modifier.fillMaxSize().background(RoomWall)) {
     val density = LocalDensity.current
@@ -222,32 +223,34 @@ internal fun GameScreenContent(
       NextBubble(state.nextTier, sizes.nextBubble, engine, layout, frame)
     }
 
-    when (state.screen) {
-      Screen.Paused ->
-        PauseOverlay(
-          area = layout.cardArea,
-          // Like the HUD: a running game that beats the record already counts.
-          bestScore = maxOf(state.bestScore, state.score),
-          soundOn = state.soundOn,
-          musicOn = state.musicOn,
-          onToggleMusic = actions.onToggleMusic,
-          canRestart = state.hasProgress,
-          onPlay = actions.onPlay,
-          onHome = actions.onHome,
-          onRestart = actions.onRestart,
-          onToggleSound = actions.onToggleSound,
-        )
-      Screen.GameOver ->
-        GameOverOverlay(
-          area = layout.cardArea,
-          score = state.score,
-          bestScore = state.bestScore,
-          isNewBest = state.isNewBest,
-          biggestTier = state.biggestTier,
-          onPlayAgain = actions.onRestart,
-          onHome = actions.onHome,
-        )
-      Screen.Playing, Screen.Menu, Screen.Gallery -> Unit
+    if (state.screen == Screen.Paused || state.screen == Screen.GameOver) {
+      CardTransition(layout.cardArea, state.screen, actions.onHome) { close ->
+        if (state.screen == Screen.Paused) {
+          PauseOverlay(
+            area = layout.cardArea,
+            bestScore = maxOf(state.bestScore, state.score),
+            soundOn = state.soundOn,
+            musicOn = state.musicOn,
+            onToggleMusic = actions.onToggleMusic,
+            canRestart = state.hasProgress,
+            onPlay = { close(actions.onPlay) },
+            onHome = { close(actions.onHome) },
+            onRestart = { close(actions.onRestart) },
+            onToggleSound = actions.onToggleSound,
+          )
+        } else {
+          GameOverOverlay(
+            area = layout.cardArea,
+            score = state.score,
+            bestScore = state.bestScore,
+            isNewBest = state.isNewBest,
+            biggestTier = state.biggestTier,
+            onPlayAgain = { close(actions.onRestart) },
+            onHome = { close(actions.onHome) },
+            victoryPreview = victoryPreview,
+          )
+        }
+      }
     }
   }
 }

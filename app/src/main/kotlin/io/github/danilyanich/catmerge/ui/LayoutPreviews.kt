@@ -156,6 +156,13 @@ internal fun LayoutGameOver() {
 @Composable
 internal fun LayoutGameOverBest() = GameOverPreview()
 
+@LayoutSizes
+@Composable
+internal fun LayoutVictory() {
+  val engine = remember { previewGameOverEngine() }
+  PreviewScreen(engine, state = previewState(engine, Screen.GameOver, isNewBest = true), victoryPreview = 0.38f)
+}
+
 // The screens below show the longest numbers at twice the font size. Every number must still fit
 // on one line in its place.
 

@@ -1,5 +1,6 @@
 package io.github.danilyanich.catmerge.ui.game
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -40,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -56,6 +59,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatSprites
@@ -94,23 +99,21 @@ internal fun PauseOverlay(
 ) {
   val buttons = if (canRestart) 4 else 3
   val sizes = fitCard(area) { pauseCardSize(it, buttons) }
-  Scrim(area) {
-    Card(sizes) {
-      BestScore(bestScore, size = sizes.cardCrown)
-      RoundIconButton(GameIcon.Play, onPlay, size = sizes.primaryButton, background = Yarn, tint = Color.White)
-      Row(horizontalArrangement = Arrangement.spacedBy(sizes.buttonGap), verticalAlignment = Alignment.CenterVertically) {
-        val small = sizes.secondaryButton
-        RoundIconButton(GameIcon.Home, onHome, small, ButtonCardboard, Color.White)
-        if (canRestart) ConfirmRestartButton(onRestart, small)
-        MusicButton(musicOn, onToggleMusic, small)
-        RoundIconButton(
-          icon = if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
-          onClick = onToggleSound,
-          size = small,
-          background = ButtonCardboard,
-          tint = Color.White,
-        )
-      }
+  Card(sizes) {
+    BestScore(bestScore, size = sizes.cardCrown)
+    RoundIconButton(GameIcon.Play, onPlay, size = sizes.primaryButton, background = Yarn, tint = Color.White)
+    Row(horizontalArrangement = Arrangement.spacedBy(sizes.buttonGap), verticalAlignment = Alignment.CenterVertically) {
+      val small = sizes.secondaryButton
+      RoundIconButton(GameIcon.Home, onHome, small, ButtonCardboard, Color.White)
+      if (canRestart) ConfirmRestartButton(onRestart, small)
+      MusicButton(musicOn, onToggleMusic, small)
+      RoundIconButton(
+        icon = if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
+        onClick = onToggleSound,
+        size = small,
+        background = ButtonCardboard,
+        tint = Color.White,
+      )
     }
   }
 }
@@ -174,6 +177,7 @@ internal fun GameOverOverlay(
   biggestTier: CatTier?,
   onPlayAgain: () -> Unit,
   onHome: () -> Unit,
+  victoryPreview: Float,
 ) {
   // A preview is one still frame, so it shows the buttons at once.
   val preview = LocalInspectionMode.current
@@ -183,27 +187,54 @@ internal fun GameOverOverlay(
     ready = true
   }
   val sizes = fitCard(area) { gameOverCardSize(it, portrait = biggestTier != null) }
-  Scrim(area) {
-    Card(sizes) {
-      if (biggestTier != null) {
-        Canvas(Modifier.size(sizes.portrait)) {
-          drawCat(sprites = null, tier = biggestTier, center = center, radius = size.minDimension * 0.33f, face = CatFace.Happy)
+  Card(sizes) {
+    if (biggestTier != null) {
+      VictoryPortrait(biggestTier, sizes.portrait, if (preview) victoryPreview else null)
+    }
+    ScoreNumber(score, sizes.finalScore)
+    // The rays of a new best score draw behind the whole card and take no room of their own.
+    Box(Modifier.zIndex(-1f), contentAlignment = Alignment.Center) {
+      if (isNewBest) SunBurst(Modifier.matchParentSize().requiredSize(sizes.finalCrown * SUN_BURST_SCALE))
+      BestScore(bestScore, size = sizes.finalCrown)
+    }
+    // The buttons appear later, but their room is there from the start, so nothing jumps.
+    Box(Modifier.size(gameOverButtonsWidth(sizes), sizes.primaryButton), contentAlignment = Alignment.Center) {
+      AnimatedVisibility(visible = ready, enter = fadeIn() + scaleIn(initialScale = 0.6f)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(sizes.buttonGap), verticalAlignment = Alignment.CenterVertically) {
+          RoundIconButton(GameIcon.Home, onHome, sizes.secondaryButton, ButtonCardboard, Color.White)
+          RoundIconButton(GameIcon.Restart, onPlayAgain, sizes.primaryButton, Yarn, Color.White)
         }
       }
-      ScoreNumber(score, sizes.finalScore)
-      // The rays of a new best score draw behind the whole card and take no room of their own.
-      Box(Modifier.zIndex(-1f), contentAlignment = Alignment.Center) {
-        if (isNewBest) SunBurst(Modifier.matchParentSize().requiredSize(sizes.finalCrown * SUN_BURST_SCALE))
-        BestScore(bestScore, size = sizes.finalCrown)
-      }
-      // The buttons appear later, but their room is there from the start, so nothing jumps.
-      Box(Modifier.size(gameOverButtonsWidth(sizes), sizes.primaryButton), contentAlignment = Alignment.Center) {
-        AnimatedVisibility(visible = ready, enter = fadeIn() + scaleIn(initialScale = 0.6f)) {
-          Row(horizontalArrangement = Arrangement.spacedBy(sizes.buttonGap), verticalAlignment = Alignment.CenterVertically) {
-            RoundIconButton(GameIcon.Home, onHome, sizes.secondaryButton, ButtonCardboard, Color.White)
-            RoundIconButton(GameIcon.Restart, onPlayAgain, sizes.primaryButton, Yarn, Color.White)
-          }
-        }
+    }
+  }
+}
+
+@Composable
+private fun VictoryPortrait(tier: CatTier, diameter: Dp, preview: Float?) {
+  val sprites = remember { CatSprites() }
+  val progress = remember { Animatable(preview ?: 0f) }
+  LaunchedEffect(tier) {
+    if (preview == null) progress.animateTo(1f, tween(900, easing = LinearEasing))
+  }
+  Canvas(Modifier.size(diameter)) {
+    val t = progress.value
+    val wave = sin(PI * t).toFloat()
+    val bounce = sin(PI * 2 * t).toFloat()
+    val d = size.minDimension
+    val lift = 0.095f * wave * wave
+    drawCat(
+      sprites, tier, center - Offset(0f, d * lift), d * 0.33f, face = CatFace.Happy,
+      angle = 0.23f * bounce, scaleX = 1f + lift, scaleY = 1f + lift,
+      leftEar = wave, rightEar = wave,
+    )
+    if (t in 0.1f..0.9f) {
+      repeat(6) { index ->
+        val angle = (index * PI / 3 + t * 0.65).toFloat()
+        val position = center + Offset(cos(angle), sin(angle)) * (d * (0.36f + t * 0.23f))
+        val ray = d * 0.055f * wave
+        val color = CrownGold.copy(alpha = wave)
+        drawLine(color, position - Offset(ray, 0f), position + Offset(ray, 0f), ray * 0.4f)
+        drawLine(color, position - Offset(0f, ray), position + Offset(0f, ray), ray * 0.4f)
       }
     }
   }
@@ -370,18 +401,49 @@ private fun SunBurst(modifier: Modifier) {
 }
 
 /**
- * Dims the whole game and swallows every touch, so nothing reaches the box underneath. The card sits
- * in the middle of [area], below the top bar.
+ * The screen stays paused through the exit. Only the first navigation request wins.
+ * Backgrounding the app cancels a pending resume or restart.
  */
 @Composable
-private fun Scrim(area: PixelRect, content: @Composable () -> Unit) {
+internal fun CardTransition(
+  area: PixelRect,
+  screen: GameViewModel.Screen,
+  onHome: () -> Unit,
+  content: @Composable (close: (() -> Unit) -> Unit) -> Unit,
+) {
+  val preview = LocalInspectionMode.current
+  val progress = remember(screen) { Animatable(if (preview) 1f else 0f) }
+  var pending by remember(screen) { mutableStateOf<(() -> Unit)?>(null) }
+  val close: (() -> Unit) -> Unit = { action -> if (pending == null) pending = action }
+  if (!preview) {
+    BackHandler { close(onHome) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { pending = null }
+    LaunchedEffect(screen, pending) {
+      val action = pending
+      if (action == null) {
+        progress.animateTo(1f, tween(250))
+      } else {
+        progress.animateTo(0f, tween(160))
+        if (action === pending) action()
+      }
+    }
+  }
   Box(
     Modifier.fillMaxSize()
-      .background(Ink.copy(alpha = 0.35f))
+      .drawBehind { drawRect(Ink.copy(alpha = 0.35f * progress.value)) }
       .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
   ) {
-    Box(Modifier.place(area), contentAlignment = Alignment.Center) {
-      content()
+    Box(Modifier.place(area).graphicsLayer {
+      alpha = progress.value
+      scaleX = 0.82f + 0.18f * progress.value
+      scaleY = scaleX
+    }, contentAlignment = Alignment.Center) {
+      content(close)
+    }
+    if (pending != null) {
+      Box(Modifier.fillMaxSize().clickable(
+        interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {},
+      ))
     }
   }
 }
