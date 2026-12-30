@@ -29,4 +29,28 @@ class DropInputTest {
     assertFalse(input.release(1, true))
     assertFalse(input.owns(1))
   }
+
+  @Test fun releasingInTheBarCancelsButReturningToTheBoxRearms() {
+    input.down(1, 50f, 80f)
+    input.move(1, 19f)
+    assertTrue(input.cancelling)
+    assertFalse(input.release(1, false))
+    assertFalse(input.cancelling)
+    input.down(2, 50f, 80f)
+    input.move(2, 10f)
+    input.move(2, 20f)
+    assertTrue(input.release(2, false))
+  }
+
+  @Test fun anOlderFingerCannotCancelOrRearmTheNewFinger() {
+    input.down(1, 50f, 80f)
+    input.move(1, 10f)
+    input.down(2, 40f, 30f)
+    input.move(1, 5f)
+    assertFalse(input.cancelling)
+    input.move(2, 10f)
+    input.move(1, 50f)
+    assertFalse(input.release(1, false))
+    assertFalse(input.release(2, false))
+  }
 }

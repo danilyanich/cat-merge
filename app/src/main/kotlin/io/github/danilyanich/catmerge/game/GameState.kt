@@ -7,6 +7,8 @@ interface GameState {
   val time: Double
   val interpolation: Float
   val heldTier: CatTier?
+  /** Progress of the next cat's trip from the bubble to the dropper. */
+  val refillProgress: Float
   val aimX: Float
   val isWarning: Boolean
   val warningProgress: Float

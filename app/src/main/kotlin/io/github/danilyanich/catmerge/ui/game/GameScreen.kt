@@ -18,15 +18,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -183,6 +188,7 @@ internal fun GameScreenContent(
     val sprites = remember { CatSprites() }
     val textMeasurer = rememberTextMeasurer()
     val paths = remember(layout) { StagePaths(engine.config, layout) }
+    val input = remember(layout, state.screen) { DropInput(layout.dropArea) }
 
     // The room and the box never move, so this layer does not redraw with every frame.
     Canvas(Modifier.fillMaxSize()) { drawRoomAndBox(engine.config, layout) }
@@ -190,7 +196,6 @@ internal fun GameScreenContent(
     Canvas(
       Modifier.fillMaxSize().pointerInput(layout, state.screen) {
         if (state.screen != Screen.Playing) return@pointerInput
-        val input = DropInput(layout.dropArea)
         awaitPointerEventScope {
           while (true) {
             val changes = awaitPointerEvent().changes
@@ -200,7 +205,8 @@ internal fun GameScreenContent(
             for (change in changes) {
               val id = change.id.value
               if (!input.owns(id)) continue
-              if (!change.isConsumed) actions.onAim(layout.toWorldX(change.position.x))
+              input.move(id, change.position.y)
+              if (!change.isConsumed && !input.cancelling) actions.onAim(layout.toWorldX(change.position.x))
               if (!change.pressed && input.release(id, cancelled = !change.changedToUp())) actions.onDrop()
               change.consume()
             }
@@ -209,10 +215,12 @@ internal fun GameScreenContent(
       }
     ) {
       frame()
-      drawStage(engine, layout, sprites, animations, textMeasurer, paths)
+      drawStage(engine, layout, sprites, animations, textMeasurer, paths, showGuide = !input.cancelling)
     }
 
-    Hud(layout, sizes, state, actions)
+    Hud(layout, sizes, state, actions) {
+      NextBubble(state.nextTier, sizes.nextBubble, engine, layout, frame)
+    }
 
     when (state.screen) {
       Screen.Paused ->
@@ -251,7 +259,7 @@ internal fun GameScreenContent(
  * places stay, so nothing else moves.
  */
 @Composable
-private fun Hud(layout: StageLayout, sizes: Sizes, state: HudState, actions: GameActions) {
+private fun Hud(layout: StageLayout, sizes: Sizes, state: HudState, actions: GameActions, bubble: @Composable () -> Unit) {
   val best = maxOf(state.bestScore, state.score)
   Row(Modifier.place(layout.hud), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
@@ -259,7 +267,7 @@ private fun Hud(layout: StageLayout, sizes: Sizes, state: HudState, actions: Gam
       BestScore(best, size = sizes.crown, pop = state.crownPop)
     }
     Spacer(Modifier.width(sizes.hudGap))
-    if (state.screen == Screen.GameOver) Spacer(Modifier.size(sizes.nextBubble)) else NextBubble(state.nextTier, sizes.nextBubble)
+    if (state.screen == Screen.GameOver) Spacer(Modifier.size(sizes.nextBubble)) else bubble()
     Spacer(Modifier.width(sizes.hudGap))
     if (state.screen == Screen.Playing) {
       RoundIconButton(GameIcon.Pause, actions.onPause, sizes.pauseButton, Ink.copy(alpha = 0.7f), Color.White)
@@ -283,15 +291,30 @@ private fun safeArea(width: Float, height: Float): PixelRect {
   )
 }
 
-/** A round window that shows the cat that comes after the held cat. */
+/** The bubble has a fixed place. Its canvas is not clipped, so the cat can jump out of it. */
 @Composable
-private fun NextBubble(tier: CatTier, diameter: Dp) {
+private fun NextBubble(tier: CatTier, diameter: Dp, engine: GameState, layout: StageLayout, frame: () -> Long) {
   val sprites = remember { CatSprites() }
-  Canvas(Modifier.size(diameter).background(Color.White.copy(alpha = 0.6f), CircleShape)) {
+  var origin by remember { mutableStateOf(Offset.Zero) }
+  Canvas(Modifier.size(diameter).onGloballyPositioned { origin = it.positionInRoot() }
+    .background(Color.White.copy(alpha = 0.6f), CircleShape)) {
+    frame()
     // Every cat stays big enough to recognize; bigger levels still look a bit bigger.
     val growth = (tier.level - 1f) / (CatTier.SPAWNABLE.size - 1)
     val radius = size.minDimension * 0.27f * (0.78f + 0.22f * growth)
-    drawCat(sprites, tier, Offset(size.width / 2, size.height * 0.55f), radius)
+    val start = Offset(size.width / 2, size.height * 0.55f)
+    if (engine.heldTier != null) {
+      drawCat(sprites, tier, start, radius)
+    } else {
+      // Move down before crossing the score. Scale the bitmap rather than rebuilding it every frame.
+      val t = engine.refillProgress
+      val x = engine.aimX.coerceIn(tier.radius, engine.config.boxWidth - tier.radius)
+      val end = Offset(layout.toScreenX(x), layout.toScreenY(engine.config.dropY)) - origin
+      val bend = Offset(start.x, end.y - radius * 0.4f)
+      val position = lerp(lerp(start, bend, t), lerp(bend, end, t), t)
+      val scale = 1f + (tier.radius * layout.scale / radius - 1f) * t
+      drawCat(sprites, tier, position, radius, angle = 0.65f * t * (1f - t), scaleX = scale, scaleY = scale)
+    }
   }
 }
 

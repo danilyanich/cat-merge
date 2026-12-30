@@ -26,9 +26,10 @@ internal fun DrawScope.drawStage(
   animations: CatAnimations,
   textMeasurer: TextMeasurer,
   paths: StagePaths,
+  showGuide: Boolean,
 ) {
   if (!engine.isGameOver) {
-    engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat(), paths.guide) }
+    engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat(), paths.guide, showGuide) }
   }
   val alpha = engine.interpolation
   for (cat in engine.cats) {
@@ -73,9 +74,10 @@ private fun DrawScope.drawDropper(
   sprites: CatSprites,
   clock: Float,
   guide: PathEffect,
+  showGuide: Boolean,
 ) {
   val x = layout.toScreenX(engine.aimX)
-  drawLine(
+  if (showGuide) drawLine(
     color = Ink.copy(alpha = 0.22f),
     start = Offset(x, layout.toScreenY(engine.config.dropY - tier.radius)),
     end = Offset(x, layout.toScreenY(engine.landingBottom(engine.aimX, tier.radius))),

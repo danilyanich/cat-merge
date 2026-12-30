@@ -58,6 +58,29 @@ class GameViewModelTest {
     const val FRAME_NANOS = 11_111_111L
   }
 
+  @Test fun theRefillFreezesOnPauseAndResumesFromTheSavedPosition() {
+    val store = InMemoryGameStore()
+    val game = GameViewModel(GameEngine(seed = 7), RecordingSounds(), store)
+    game.play()
+    val next = game.nextTier
+    game.drop()
+    assertEquals(0f, game.state.refillProgress, 0f)
+    game.runFrames(0.25f)
+    game.aim(3f)
+    val halfway = game.state.refillProgress
+    assertEquals(0.5f, halfway, 0.05f)
+    game.pause()
+    game.runFrames(2f)
+    assertEquals(halfway, game.state.refillProgress, 0f)
+    val restored = GameViewModel(GameEngine(seed = 8), RecordingSounds(), store)
+    assertEquals(halfway, restored.state.refillProgress, 0.001f)
+    restored.play()
+    restored.runFrames(0.35f)
+    assertEquals(next, restored.state.heldTier)
+    assertEquals(3f, restored.state.aimX, 0f)
+    assertEquals(1f, restored.state.refillProgress, 0f)
+  }
+
   @Test
   fun onlyTheFirstDropOfATierCelebratesEvenAfterRestart() {
     val sounds = RecordingSounds()

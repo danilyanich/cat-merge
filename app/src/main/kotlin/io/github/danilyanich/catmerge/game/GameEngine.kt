@@ -51,6 +51,9 @@ class GameEngine(
   override var heldTier: CatTier? = null
     private set
 
+  override val refillProgress: Float
+    get() = if (cooldown <= 0f) 1f else (1f - cooldown / config.dropCooldownSeconds).coerceIn(0f, 1f)
+
   /** The cat that comes after [heldTier]. */
   lateinit var nextTier: CatTier
     private set

@@ -58,6 +58,19 @@ internal fun LayoutGame() = GameScreenPreview()
 
 @LayoutSizes
 @Composable
+internal fun LayoutRefill() {
+  val engine = remember {
+    previewEngine().apply {
+      drop()
+      aim(1.5f)
+      repeat(45) { step() }
+    }
+  }
+  PreviewScreen(engine, state = previewState(engine, Screen.Playing))
+}
+
+@LayoutSizes
+@Composable
 internal fun LayoutWarning() = GameScreenWarningPreview()
 
 @LayoutSizes
