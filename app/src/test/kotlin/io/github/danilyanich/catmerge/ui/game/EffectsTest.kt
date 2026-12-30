@@ -15,6 +15,43 @@ class EffectsTest {
 
   private val engine = GameEngine(GameConfig(), seed = 1)
 
+  @Test fun onlyAReleasedCatExcitesItsFirstMatchingPartner() {
+    val tier = checkNotNull(engine.heldTier)
+    val partner = engine.spawn(tier, 5f, tier.radius)
+    engine.advance(1.5f)
+    val effects = CatAnimations()
+    effects.update(0f, engine)
+    assertTrue(effects.face(partner.id) != CatFace.Expectant)
+    engine.drop()
+    engine.advance(0.3f)
+    effects.update(0.3f, engine)
+    assertEquals(CatFace.Expectant, effects.face(partner.id))
+    engine.spawn(CatTier.TUXEDO, 5f, 4f)
+    effects.update(0f, engine)
+    assertTrue(effects.face(partner.id) != CatFace.Expectant)
+  }
+
+  @Test fun onlyNearbyCatsReactToMergesAndHardImpacts() {
+    val tier = CatTier.WHITE_KITTEN
+    val near = engine.spawn(tier, 2f, tier.radius)
+    val far = engine.spawn(tier, 8f, tier.radius)
+    val effects = CatAnimations()
+    engine.advance(2f)
+    val landing = GameEvent.Landed(-1, tier, 3f, 0f, 5f)
+    effects.onEvent(landing, engine)
+    effects.update(0f, engine)
+    assertTrue(effects.face(near.id) != CatFace.Surprised)
+    for (event in listOf(landing.copy(speed = 19f), GameEvent.Merged(-1, tier, 3f, 0.6f, 10))) {
+      effects.onEvent(event, engine)
+      effects.update(0f, engine)
+      assertEquals(CatFace.Surprised, effects.face(near.id))
+      assertTrue(effects.face(far.id) != CatFace.Surprised)
+      engine.advance(0.4f)
+      effects.update(0.4f, engine)
+      assertTrue(effects.face(near.id) != CatFace.Surprised)
+    }
+  }
+
   @Test
   fun aMergeBurstsIntoParticlesWithAScorePopupAndThenFades() {
     val effects = CatAnimations()

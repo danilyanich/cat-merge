@@ -92,10 +92,11 @@ internal class RisingChance(private val fairness: Double) {
 }
 
 /** The cat that a cat of [radius], falling straight down at [x], touches first, or null if it reaches the floor. */
-internal fun firstContact(cats: Collection<Cat>, x: Float, radius: Float): Cat? {
-  var hit: Cat? = null
+internal fun <T : CatView> firstContact(cats: Collection<T>, x: Float, radius: Float, falling: T? = null): T? {
+  var hit: T? = null
   var highest = radius
   for (cat in cats) {
+    if (falling != null && cat.y >= falling.y) continue
     val reach = radius + cat.radius
     val dx = abs(cat.x - x)
     if (dx >= reach) continue

@@ -1,5 +1,6 @@
 package io.github.danilyanich.catmerge.ui.gallery
 
+import io.github.danilyanich.catmerge.game.CatTier
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -26,9 +27,19 @@ class PettingTest {
     assertFalse(pet.move(0.5f, 0.5f, 0.01f, 0f))
     assertTrue(pet.end(120))
     pet.advance(0.16f)
-    assertTrue(pet.hop > 0.9f)
+    assertTrue(petPose(CatTier.BLACK_KITTEN, pet.reactionAge).lift > 0.07f)
+    pet.advance(0.16f)
+    assertEquals(0f, petPose(CatTier.BLACK_KITTEN, pet.reactionAge).lift, 0.001f)
+    pet.advance(0.16f)
+    assertTrue(petPose(CatTier.BLACK_KITTEN, pet.reactionAge).lift > 0.07f)
     pet.begin()
     pet.cancel()
     assertFalse(pet.end(120))
+  }
+
+  @Test fun everyBreedHasADistinctResponseThatSettles() {
+    val poses = CatTier.entries.map { tier -> (1..6).map { petPose(tier, it * 0.1f) } }
+    assertEquals(CatTier.entries.size, poses.distinct().size)
+    for (tier in CatTier.entries) assertEquals(PetPose(), petPose(tier, 0.7f))
   }
 }

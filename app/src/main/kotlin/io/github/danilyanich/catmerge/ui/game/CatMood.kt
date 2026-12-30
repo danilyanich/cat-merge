@@ -28,13 +28,19 @@ internal fun catFace(
   isGameOver: Boolean,
   idleTime: Double = time,
   relieved: Boolean = false,
+  landing: Boolean = false,
+  anticipating: Boolean = false,
+  startled: Boolean = false,
 ): CatFace =
   when {
     isGameOver -> CatFace.Sleepy
     inDanger -> CatFace.Worried
     cat.origin == Cat.Origin.Merged && time - cat.bornAt < HAPPY_SECONDS -> CatFace.Happy
     cat.vy < -SURPRISED_FALL_SPEED -> CatFace.Surprised
+    landing -> CatFace.Blink
+    anticipating -> CatFace.Expectant
     relieved -> CatFace.Happy
+    startled -> CatFace.Surprised
     !cat.restingSince.isNaN() && time - cat.restingSince > SLEEP_AFTER_SECONDS -> CatFace.Sleepy
     isBlinking(cat.id, idleTime) -> CatFace.Blink
     else -> CatFace.Idle

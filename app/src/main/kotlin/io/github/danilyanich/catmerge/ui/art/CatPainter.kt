@@ -28,6 +28,7 @@ internal enum class CatFace {
   Worried,
   Sleepy,
   Yawn,
+  Expectant,
 }
 
 /**
@@ -399,6 +400,10 @@ internal fun DrawScope.drawCatFace(tier: CatTier, center: Offset, r: Float, face
         drawLine(look.featureLine, outer, inner, strokeWidth = line.width, cap = StrokeCap.Round)
       }
       CatFace.Surprised -> drawOpenEye(look, eye, e * 1.18f, pupilScale = 0.6f, gaze = Offset.Zero, r = r)
+      CatFace.Expectant -> {
+        drawOpenEye(look, eye, e * 1.15f, pupilScale = 1.1f, gaze = Offset(0f, -0.13f), r = r)
+        drawCircle(Color.White, e * 0.22f, eye + Offset(0.35f, -0.45f) * e)
+      }
       CatFace.Yawn,
       CatFace.Blink,
       CatFace.Sleepy -> drawPath(path.eyeArc(eye, e, bulgeDown = true), look.featureLine, style = line)
@@ -438,6 +443,7 @@ private fun DrawScope.drawMouth(look: CatLook, frame: CatFrame, geometry: FaceGe
   val s = geometry.scale
   val y = geometry.mouthY
   when (face) {
+    CatFace.Expectant,
     CatFace.Happy -> {
       val mouth =
         path.apply {

@@ -1,5 +1,9 @@
 package io.github.danilyanich.catmerge.ui.gallery
 
+import io.github.danilyanich.catmerge.game.CatTier
+import io.github.danilyanich.catmerge.ui.art.CatFace
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -13,14 +17,14 @@ internal class Petting {
   private var nextHeart = 0f
   private var target = 0f
   private var smile = 0f
-  private var hopAge = 1f
+  var reactionAge = 1f
+    private set
   private var active = false
   var lean = 0f
     private set
   val happy get() = active || smile > 0f
-  val moving get() = happy || hopAge < 0.32f || hearts.isNotEmpty() || kotlin.math.abs(lean) > 0.001f
+  val moving get() = happy || reactionAge < REACTION_SECONDS || hearts.isNotEmpty() || abs(lean) > 0.001f
   val squash get() = active && distance >= STROKE
-  val hop get() = if (hopAge < 0.32f) sin(hopAge * Math.PI / 0.32).toFloat() else 0f
 
   fun begin() {
     active = true
@@ -34,6 +38,7 @@ internal class Petting {
     distance += hypot(dx, dy)
     if (distance < STROKE || x !in 0f..1f || y !in 0f..1f) return false
     target = (x - 0.5f) * 2
+    if (reactionAge >= REACTION_SECONDS) reactionAge = 0f
     if (distance >= nextHeart) {
       nextHeart = distance + 0.11f
       if (hearts.size >= 16) hearts.removeAt(0)
@@ -45,7 +50,7 @@ internal class Petting {
   /** A short touch without a stroke is a poke. */
   fun end(durationMillis: Long): Boolean {
     val poke = active && distance < STROKE && durationMillis < 350
-    if (poke) hopAge = 0f
+    if (poke) reactionAge = 0f
     smile = 0.65f
     cancel()
     return poke
@@ -58,7 +63,7 @@ internal class Petting {
 
   fun advance(seconds: Float) {
     smile -= seconds
-    hopAge += seconds
+    reactionAge += seconds
     lean += (target - lean) * (1f - exp(-seconds * 15f))
     for (heart in hearts) heart.age += seconds
     hearts.removeAll { it.age >= 0.8f }
@@ -66,5 +71,39 @@ internal class Petting {
 
   private companion object {
     const val STROKE = 0.055f
+  }
+}
+
+/** Lift and sway are fractions of the portrait width. A tap and a long stroke use the same pose. */
+internal data class PetPose(
+  val lift: Float = 0f,
+  val sway: Float = 0f,
+  val angle: Float = 0f,
+  val squash: Float = 0f,
+  val leftEar: Float = 0f,
+  val rightEar: Float = 0f,
+  val face: CatFace = CatFace.Happy,
+)
+
+private const val REACTION_SECONDS = 0.64f
+private val Still = PetPose()
+
+internal fun petPose(tier: CatTier, age: Float): PetPose {
+  if (age >= REACTION_SECONDS) return Still
+  val phase = age * PI / REACTION_SECONDS
+  val wave = sin(phase).toFloat()
+  val wobble = sin(phase * 4).toFloat() * wave
+  return when (tier) {
+    CatTier.BLACK_KITTEN -> PetPose(lift = 0.075f * abs(sin(phase * 2)).toFloat())
+    CatTier.WHITE_KITTEN -> PetPose(sway = 0.045f * wave, angle = -0.22f * wave, face = CatFace.Blink)
+    CatTier.GRAY_TABBY -> PetPose(angle = 0.33f * wobble)
+    CatTier.GINGER_TABBY -> PetPose(lift = 0.085f * wave, angle = 0.1f * wave)
+    CatTier.SIAMESE -> PetPose(angle = 0.32f * wave, face = CatFace.Expectant)
+    CatTier.TUXEDO -> PetPose(squash = 0.15f * wave, angle = -0.09f * wave)
+    CatTier.CALICO -> PetPose(sway = 0.065f * wobble, angle = -0.16f * wobble)
+    CatTier.SPHYNX -> PetPose(leftEar = wave + 0.5f * wobble, rightEar = wave - 0.5f * wobble)
+    CatTier.PERSIAN -> PetPose(squash = 0.055f * wave, face = CatFace.Blink)
+    CatTier.TIGER -> PetPose(lift = 0.12f * wave * wave, squash = -0.07f * wave)
+    CatTier.LION -> PetPose(lift = 0.035f * wave, squash = -0.08f * wave)
   }
 }

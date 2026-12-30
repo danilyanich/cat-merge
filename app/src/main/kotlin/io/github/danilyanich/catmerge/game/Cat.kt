@@ -37,7 +37,8 @@ class Cat internal constructor(
     internal set
 
   /** Whether a dropped cat has hit something yet. */
-  internal var hasLanded = false
+  override var hasLanded = false
+    internal set
 
   // The state one physics step earlier, for smooth drawing between steps.
   internal var previousX = 0f

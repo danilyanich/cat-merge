@@ -87,17 +87,21 @@ internal fun CatPortrait(
   ) {
     val time = clock
     val d = size.minDimension
+    val pose = petPose(tier, pet.reactionAge)
+    val squash = pose.squash + if (pet.squash) 0.08f else 0f
     val face = when {
-      pet.happy -> CatFace.Happy
+      pet.happy -> pose.face
       isBlinking(tier.level, time) -> CatFace.Blink
       else -> CatFace.Idle
     }
     drawCat(
-      sprites, tier, center + Offset(pet.lean * d * 0.05f, -pet.hop * d * 0.08f), d * 0.32f,
-      angle = -pet.lean * 0.24f, face = face,
-      scaleX = if (pet.squash) 1.06f else 1f,
-      scaleY = if (pet.squash) 0.92f else 1f,
+      sprites, tier, center + Offset(pet.lean * 0.05f + pose.sway, -pose.lift) * d, d * 0.32f,
+      angle = pose.angle - pet.lean * 0.24f, face = face,
+      scaleX = 1f + 0.75f * squash,
+      scaleY = 1f - squash,
       pivotY = 1f,
+      leftEar = pose.leftEar,
+      rightEar = pose.rightEar,
     )
     for (heart in pet.hearts) {
       val progress = heart.age / 0.8f

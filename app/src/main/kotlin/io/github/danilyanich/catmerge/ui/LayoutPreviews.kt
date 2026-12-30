@@ -78,6 +78,23 @@ internal fun LayoutRefill() {
 
 @LayoutSizes
 @Composable
+internal fun LayoutAnticipation() {
+  val engine = remember {
+    GameEngine(seed = 4).apply {
+      val tier = checkNotNull(heldTier)
+      spawn(tier, 5f, tier.radius)
+      spawn(CatTier.PERSIAN, 2f, 2f)
+      spawn(CatTier.TUXEDO, 8f, 2f)
+      repeat(360) { step() }
+      drop()
+      repeat(105) { step() }
+    }
+  }
+  PreviewScreen(engine, state = previewState(engine, Screen.Playing))
+}
+
+@LayoutSizes
+@Composable
 internal fun LayoutWarning() = GameScreenWarningPreview()
 
 @LayoutSizes

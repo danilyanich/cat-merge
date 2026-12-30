@@ -53,7 +53,8 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
     val now = nowMillis()
     lastPurr?.let { if (now - it < 700L) return }
     lastPurr = now
-    play(SynthSound.Purr, volume = 0.55f, rate = 1.15f - (tier.level - 1) * 0.03f)
+    if (tier == CatTier.SIAMESE) meow(tier)
+    else play(SynthSound.Purr, volume = 0.55f, rate = 1.15f - (tier.level - 1) * 0.03f)
   }
 
   override fun onDiscovery(tier: CatTier) {
@@ -62,7 +63,7 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
   }
 
   override fun onPoke(tier: CatTier) {
-    if (!muted) meow(tier)
+    if (tier == CatTier.PERSIAN) onPet(tier) else if (!muted) meow(tier)
   }
 
   override fun release() {

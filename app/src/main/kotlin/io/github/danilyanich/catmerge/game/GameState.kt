@@ -24,6 +24,7 @@ interface CatView {
   val origin: Cat.Origin
   val bornAt: Double
   val restingSince: Double
+  val hasLanded: Boolean
   val x: Float
   val y: Float
   val vy: Float
