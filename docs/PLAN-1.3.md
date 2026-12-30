@@ -52,3 +52,20 @@ recovery or surprise, and finally idle behavior. Idle actions are sparse and ind
 - Exercise an Android build at phone and tablet dimensions. Check interrupted gestures,
   transitions, audio, feedback and frame times with a nearly full box. Physical tablet
   installation requires the owner's approval.
+
+## Verification results
+
+- All 126 regular JVM tests passed. Lint found no issues. The signed 1.3 APK uses the
+  same certificate as 1.2 and requests no permissions.
+- The [balance report](MANUAL.md#13-tuning-guide) for seeds 0 to 99 matched the 1.2
+  report byte for byte. All 300 rounds ended before 1,000 drops.
+- All 154 layout checks passed: 22 scenes at seven portrait sizes.
+- On the API 35 emulator, the upgrade from 1.2 kept a 680-point pile, the held cat,
+  the next cat and all six unlocked gallery counts. Two early taps on the game-over card
+  had no effect. A later restart kept the 24,380-point record.
+- With a nearly full box at tablet size, Android reported no missed frame deadlines
+  in 603 idle frames and 616 frames during 16 drops. The emulator also confirmed audio
+  playback requests, muting and the system setting for touch feedback.
+
+The Android 16 portrait lock, device performance, audible sound and the feel of the
+vibrations still need a check on physical hardware.

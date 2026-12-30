@@ -9,7 +9,10 @@ This is a family project: no ads, no network access, no analytics, and no permis
 |---|---|---|
 | ![A game in progress: cats of many sizes in a cardboard box](docs/screenshots/game.png) | ![The menu with the best score and the play button](docs/screenshots/menu.png) | ![The gallery with seven discovered cats and four silhouettes](docs/screenshots/gallery.png) |
 
-The game runs in portrait, on tablets and on phones.
+The game runs in portrait on tablets and phones. Every screen uses pictures and numbers.
+Drag below the top bar to aim. Lift your finger to drop the cat. To cancel a drop, drag into
+the top bar and lift your finger there. Tap or stroke a cat on the menu or in the gallery
+to see how that breed reacts.
 
 The [manual](docs/MANUAL.md) explains how the game, the code, and the tools work.
 
@@ -114,13 +117,16 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 |---|---|
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/game/` | Game rules and JBox2D physics, pure Kotlin |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/` | Game screen, layout, effects, overlays, and the view model |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/menu/` | The menu, its layout, and the cushion animation |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/gallery/` | The collection grid, portraits, and petting reactions |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/` | The code-drawn cats and their sprite cache |
-| `app/src/main/kotlin/io/github/danilyanich/catmerge/audio/` | Synthesized sounds and the SoundPool player |
-| `app/src/main/kotlin/io/github/danilyanich/catmerge/data/` | Best score, sound setting, and the saved game |
-| `app/src/main/res/raw/` | The two meow recordings (sources in `CREDITS.md`) |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/audio/` | Synthesized effects and music, breed voices, and Android playback |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/data/` | Best score, sound settings, collection, and the saved game |
+| `app/src/main/res/raw/` | Six meow recordings (sources in `CREDITS.md`) |
 | `app/src/test/kotlin/` | JVM unit tests |
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
 | `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
+| [`docs/PLAN-1.3.md`](docs/PLAN-1.3.md) | The plan for cat behavior, feedback, and verification in version 1.3 |
 | `docs/screenshots/` | The screenshots in this README: the tablet renders of `scripts/render-layouts.py`, 600 pixels wide |
 | `scripts/` | The link check of the docs, and the layout renders with their rule checks and their viewer |
 | `captures/layouts/` | The layout renders of every commit; Git ignores this folder |
@@ -133,5 +139,6 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 
 ## License
 
-The code is under the [MIT License](LICENSE). The two meow recordings are public domain (CC0 1.0),
-and the libraries keep their own licenses. The [credits](CREDITS.md) list the sources.
+The code is under the [MIT License](LICENSE). The authors released the six meow recordings
+under CC0 1.0 or placed them in the public domain. The libraries keep their own licenses.
+The [credits](CREDITS.md) list the sources.
