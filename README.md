@@ -5,6 +5,7 @@ The player drops a cat into a box. When two equal cats touch, they merge into th
 
 The child drew all 11 cats. The game redraws each cat in Kotlin, down to the
 uneven ears, pencil strokes, and gaps in the crayon. Each cat has eight expressions.
+The cardboard box, cushion, buttons, and handwritten scores use the same pencil and crayon strokes.
 
 This is a family project: no ads, no network access, no analytics, and no permissions.
 
@@ -134,6 +135,7 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
 | [`docs/PLAN-1.3.md`](docs/PLAN-1.3.md) | The plan for cat behavior, feedback, and verification in version 1.3 |
 | [`docs/PLAN-DRAWINGS.md`](docs/PLAN-DRAWINGS.md) | The drawing order and the location of each cat on the four sheets |
+| [`docs/PLAN-UI.md`](docs/PLAN-UI.md) | The hand-drawn interface, its previews, and its checks |
 | `docs/screenshots/` | The screenshots in this README: the tablet renders of `scripts/render-layouts.py`, 600 pixels wide |
 | `scripts/` | The documentation link check, the art showcase, and the layout renders with their rule checks and viewer |
 | `captures/layouts/` | The layout renders of every commit; Git ignores this folder |

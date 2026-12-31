@@ -93,10 +93,10 @@ The Kotlin sources live under
 | Folder | Files | Job | Uses Android? |
 |---|---|---|---|
 | [`game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/) | `GameEngine`, `GameState`, `GameConfig`, `CatTier`, `Cat`, `GameEvent`, `JBox2dPhysics`, `Dropper`, `SavedGame` | Rules and physics | No |
-| [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameScreenPreviews`, `DropInput`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `CatAnimations`, `CatMood`, `IdleMotion`, `MergeChain`, `Particles`, `EffectsRenderer`, `TouchFeedback`, `Overlays`, `GameIcons` | The game screen and feedback | Yes |
+| [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameScreenPreviews`, `DropInput`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `CatAnimations`, `CatMood`, `IdleMotion`, `MergeChain`, `Particles`, `EffectsRenderer`, `TouchFeedback`, `Overlays`, `GameIcons`, `Handwriting` | The game screen and feedback | Yes |
 | [`ui/menu/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/menu/) | `MenuScreen`, `MenuLayout` | The menu and the cushion | Yes |
 | [`ui/gallery/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/gallery/) | `GalleryScreen`, `GalleryLayout`, `CatPortrait`, `Petting` | The collection and interactive portraits | Yes |
-| [`ui/drawing/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/) | `PencilSketch` | Vector strokes, shading, paper grain, and transparent layers | Yes |
+| [`ui/drawing/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/) | `PencilSketch`, `Paper` | Vector strokes, shading, paper grain, cached prints, and sheets | Yes |
 | [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatDrawing`, `PencilCats`, `StripedCats`, `LinkedCats`, `CrayonCats`, `Lion`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings, expressions, and previews | Yes |
 | [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color`, `Sizes` | Colors and sizes | Yes |
 | [`ui/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/) | `LayoutPreviews` | Every screen at every size, for the layout renders | Compose previews only |
@@ -153,7 +153,7 @@ A good reading order:
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt),
    [themes.xml](../app/src/main/res/values/themes.xml)
 
-2. `setContent` shows `GameScreen`. `ScoreNumber` uses Compose Foundation’s `BasicText`.
+2. `setContent` shows `GameScreen`. `ScoreNumber` draws the score with handwritten digits.
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
@@ -480,10 +480,27 @@ The screen has four layers, from back to front:
 
 | Layer | Code | Redraws |
 |---|---|---|
-| The room and the box | `drawRoomAndBox` ([RoomRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/RoomRenderer.kt)) | Only when the layout changes |
+| The room and the box | `roomAndBox` ([RoomRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/RoomRenderer.kt)) | Only when the layout changes |
 | The stage: dropper, cats, yarn line, particles | `drawStage` ([StageRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt)), `drawYarnLine` ([RoomRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/RoomRenderer.kt)) | Every frame |
 | The HUD: score, best score, next cat, pause button | `Hud`, `NextBubble` ([GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt)) | The bubble reads the frame to follow the refill. The other parts redraw when their values change. |
 | The overlay: the pause card or the game-over card | `CardTransition`, `PauseOverlay`, `GameOverOverlay` ([Overlays.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt)) | When the screen changes or an animation runs |
+
+### The paper and the interface
+
+The [interface plan](PLAN-UI.md) connects the marks in the cat drawings to the rest of the game.
+[Paper.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/Paper.kt) uses
+`PencilSketch` to print each drawing at its measured size. The wallpaper repeats three faint
+dots on the same paper grain as the cats. Each gallery sheet has its own uneven outline.
+The locked portraits use the cat shapes as masks for graphite shading.
+
+The box has separate prints for its two sides, its base, and the floorboards. The inner edges
+follow the collision walls and floor. `StagePaths` uses the same coordinates for the pile clip,
+the aiming guide, and the yarn. The warning adds a red thread and a pulsing glow. The cushion,
+buttons, and rays move with their pencil marks, so the grain stays still on each moving piece.
+
+`ButtonPrints` keeps one print for each picture and pixel size in the current window.
+During play, a worker prepares the pause controls at the sizes that the card will use.
+The first tap can open the card even if the worker has not finished.
 
 ### The cats
 
@@ -503,7 +520,9 @@ the sheets and the level order.
 works with any drawing. `fill` colors a shape. `line` draws a pencil mark with a broken edge.
 `shade` fills a region with overlapping strokes at a chosen angle. Each command takes an RGB
 color, an SVG path, and an optional pressure. `print` adds repeatable paper grain and returns
-a cropped transparent bitmap with its offset from an anchor.
+a cropped transparent bitmap with its offset from an anchor. `printSurface` keeps the long
+shading strokes on paper and cardboard smooth between their edges. The fur uses the original
+broken strokes throughout.
 
 [CatDrawing.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatDrawing.kt)
 maps each `CatTier` to a drawing. The paths, ear pivots, eyes, and mouth use the coordinates
@@ -517,7 +536,12 @@ size of those features. For example, the golden cat opens its mouth by stretchin
 blue triangles together.
 
 [CatSprites.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt)
-keeps one size per level in each cache. The stage and the next bubble have separate caches.
+keeps one size per level in each cache. The stage, next bubble, menu, and gallery have separate
+caches. The menu starts background work on the gallery and the game. A worker prints the cats
+at the sizes that `GameViewport` and the gallery grid supply. Only the UI thread reads or updates
+the caches. If a cat appears before its print is ready, then the UI thread draws it immediately
+and keeps that print. A layout change discards the old caches.
+
 Each ear turns about its own root. The cache adds the small eye and mouth layers when a face
 first appears. The grain moves with each layer. Locked portraits tint the same drawing.
 
@@ -585,7 +609,8 @@ new best score sets off 70 pieces of falling confetti (`celebrate`,
 [Particles.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Particles.kt)).
 `drawEffects`
 ([EffectsRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsRenderer.kt))
-draws every particle and the white flash.
+draws every particle and the white flash. Each small crayon stamp has one cached print per
+color. Floating points use the same digits as the score, with a paper outline over the fur.
 
 [`MergeChain`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/MergeChain.kt)
 starts at zero. Each merge less than 600 ms after the previous one adds a step, up to five.
@@ -795,18 +820,23 @@ with rounded numbers:
 - `MainActivity`
   ([MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt))
   hides the system bars (immersive mode), connects the volume buttons to the media volume, and
-  shows `GameScreen`. `ScoreNumber` uses Compose Foundation’s `BasicText` with `autoSize`: a
-  number stays on one line and shrinks until it fits its space, also with a large system font
-  ([Overlays.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt)).
+  shows `GameScreen`. `ScoreNumber` fits each number on one line, even with a large system font.
+  [Handwriting.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Handwriting.kt)
+  caches the digits and signs, scales both axes together, and supplies the number as text to
+  Android accessibility services.
 - `RoundIconButton` is always a square, so it stays round. If its row has too little room, then
-  it gets smaller instead of flat. Buttons with a white icon use `ButtonCardboard`, a darker
-  cardboard, because white on the light cardboard is too faint
-  ([Color.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/Color.kt)).
+  it gets smaller instead of flat. Each symbol has a dark outline on a crayon disk.
+  A press shrinks the drawing and keeps the full touch area
+  ([GameIcons.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameIcons.kt),
+  [Overlays.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt)).
 - `AndroidManifest.xml` locks the game to portrait, declares the game category, and declares no
   permissions. It removes a permission that the androidx.core library would otherwise add
   ([AndroidManifest.xml](../app/src/main/AndroidManifest.xml)).
-- The launcher icon is a vector drawing: a ginger tabby face on pink polka dots
-  ([ic_launcher_foreground.xml](../app/src/main/res/drawable/ic_launcher_foreground.xml)).
+- The adaptive launcher icon shows the ginger tabby on pink pencil strokes. It keeps the
+  unequal ears and green eyes. The themed icon cuts out the eyes and mouth
+  ([foreground](../app/src/main/res/drawable/ic_launcher_foreground.xml),
+  [background](../app/src/main/res/drawable/ic_launcher_background.xml),
+  [monochrome](../app/src/main/res/drawable/ic_launcher_monochrome.xml)).
 
 ### The tools
 
@@ -1017,16 +1047,19 @@ python3 scripts/render-layouts.py
 
 The script renders the previews in
 [`LayoutPreviews.kt`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/LayoutPreviews.kt):
-22 scenes at 7 portrait sizes, for 154 pictures and component trees:
+27 scenes at 7 portrait sizes, for 189 pictures and component trees:
 
 - The menu, its entrance and cushion compression, the gallery, and all eight expressions.
   The entrance and cushion scenes show the latest discovery on the gallery button.
-- Play, the refill jump, anticipation, a full box with a warning, recovery, and a chain.
+- Play, the refill jump, anticipation, a full box with a warning, recovery, a chain, and the
+  celebration when two lions leave the box.
 - Pause with and without a round, plus a frame of the pause transition.
 - Game over with and without a new record, a frame of the transition, and the victory portrait.
   The pile sleeps and the dropper is empty. The two intermediate scenes precede the buttons.
 - Four scenes at twice the normal font size: pause and game over with 6-digit scores, the menu
   with a 6-digit record, and the gallery with 3-digit counts.
+- Four studies: the buttons at rest and pressed, handwriting and floating points, five poses
+  of each petting reaction, and the regular and themed launcher icons under two masks.
 
 | Size | dp | Pixels per dp |
 |---|---|---|
@@ -1045,8 +1078,8 @@ picture, but it reports the hole to the layout, like the real phone.
 The renders of each commit go into their own folder in `captures/layouts/`. The folder name holds
 the short hash and the subject of the commit, for example
 `75a750e-build-release-raise-the-version-to-1.1/`. If the working tree has uncommitted changes, then
-the folder name ends with `-dirty`, and the next such render replaces that folder. One render needs
-about 90 MB. Git ignores `captures/` ([.gitignore](../.gitignore)). The folder survives
+the folder name ends with `-dirty`, and the next such render replaces that folder.
+Git ignores `captures/` ([.gitignore](../.gitignore)). The folder survives
 `./gradlew clean`.
 
 Every render also saves its component tree into the `trees/` folder of the render: every
@@ -1074,9 +1107,11 @@ renders:
 | By revision | The screens of one revision | The sizes |
 | By screen | The revisions | The sizes |
 | By size | The revisions | The screens |
+| Compare | The screens that both revisions share at the selected size | The two newest visible revisions, older on the left |
 
 - The orientation filter, the scale (true size or one box for every picture), and the zoom change
-  the grid. The revision menu hides revisions.
+  the grid. The revision menu hides revisions. In **Compare**, select a size and use the left
+  and right arrow keys on an open picture to switch between the two revisions.
 - A click on a row head or a column head opens the tab of that row or column.
 - A click on a picture shows it at full size. The arrow keys move through the grid, so in the
   screen and size tabs, the up and down arrows flip between revisions. Space shows one picture pixel
