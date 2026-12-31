@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInspectionMode
 import io.github.danilyanich.catmerge.game.CatTier
@@ -30,14 +31,21 @@ internal fun CatPortrait(
   onImpact: () -> Unit = {},
 ) {
   val sprites = remember { CatSprites() }
+  // Leave room inside the card for the long ears and the yellow curl.
+  val scale = when (tier) {
+    CatTier.TUXEDO, CatTier.SPHYNX, CatTier.TIGER -> 0.285f
+    else -> 0.32f
+  }
+  val drop = when (tier) {
+    CatTier.TIGER -> 0.065f
+    CatTier.TUXEDO -> 0.04f
+    CatTier.SPHYNX -> 0.02f
+    else -> 0f
+  }
   if (locked) {
     Canvas(modifier) {
-      val body = sprites.body(tier, size.minDimension * 0.32f)
-      drawImage(
-        body,
-        topLeft = center - Offset(body.width / 2f, body.height / 2f),
-        colorFilter = ColorFilter.tint(Color(0xFF766259)),
-      )
+      val d = size.minDimension
+      drawCat(sprites, tier, center + Offset(0f, d * drop), d * scale, silhouette = ColorFilter.tint(Color(0xFF766259)))
     }
     return
   }
@@ -96,25 +104,40 @@ internal fun CatPortrait(
     val time = clock
     val d = size.minDimension
     val pose = petPose(tier, pet.reactionAge)
-    val squash = pose.squash + if (pet.squash) 0.08f else 0f
     val face = when {
       pet.happy -> pose.face
       isBlinking(tier.level, time) -> CatFace.Blink
       else -> CatFace.Idle
     }
-    drawCat(
-      sprites, tier, center + Offset(pet.lean * 0.05f + pose.sway, -pose.lift) * d, d * 0.32f,
-      angle = pose.angle - pet.lean * 0.24f, face = face,
-      scaleX = 1f + 0.75f * squash,
-      scaleY = 1f - squash,
-      pivotY = 1f,
-      leftEar = pose.leftEar,
-      rightEar = pose.rightEar,
-    )
+    drawPetPose(sprites, tier, center + Offset(0f, d * drop), d, d * scale, pose, face, pet.lean, pet.squash)
     for (heart in pet.hearts) {
       val progress = heart.age / 0.8f
       val position = Offset(heart.x * d, (heart.y - 0.1f - progress * 0.42f) * d)
       drawPetHeart(position, d * (0.1f + 0.05f * progress), 1f - progress)
     }
   }
+}
+
+/** The live portraits and the artwork preview use the same motion and pivots. */
+internal fun DrawScope.drawPetPose(
+  sprites: CatSprites,
+  tier: CatTier,
+  origin: Offset,
+  side: Float,
+  radius: Float,
+  pose: PetPose,
+  face: CatFace = pose.face,
+  lean: Float = 0f,
+  pressed: Boolean = false,
+) {
+  val squash = pose.squash + if (pressed) 0.08f else 0f
+  drawCat(
+    sprites, tier, origin + Offset(lean * 0.05f + pose.sway, -pose.lift) * side, radius,
+    angle = pose.angle - lean * 0.24f, face = face,
+    scaleX = 1f + 0.75f * squash,
+    scaleY = 1f - squash,
+    pivotY = 1f,
+    leftEar = pose.leftEar,
+    rightEar = pose.rightEar,
+  )
 }

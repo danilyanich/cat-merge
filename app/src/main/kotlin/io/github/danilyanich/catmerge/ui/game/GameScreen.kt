@@ -230,7 +230,7 @@ internal fun GameScreenContent(
         }
       }
     ) {
-      frame()
+      val _ = frame()
       drawStage(engine, layout, sprites, animations, textMeasurer, paths, showGuide = !input.cancelling)
     }
 
@@ -316,7 +316,7 @@ private fun NextBubble(tier: CatTier, diameter: Dp, engine: GameState, layout: S
   var origin by remember { mutableStateOf(Offset.Zero) }
   Canvas(Modifier.size(diameter).onGloballyPositioned { origin = it.positionInRoot() }
     .background(Color.White.copy(alpha = 0.6f), CircleShape)) {
-    frame()
+    val _ = frame()
     // Every cat stays big enough to recognize; bigger levels still look a bit bigger.
     val growth = (tier.level - 1f) / (CatTier.SPAWNABLE.size - 1)
     val radius = size.minDimension * 0.27f * (0.78f + 0.22f * growth)

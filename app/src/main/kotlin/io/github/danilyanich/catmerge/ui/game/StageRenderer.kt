@@ -5,11 +5,13 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextMeasurer
 import io.github.danilyanich.catmerge.game.Cat
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameState
 import io.github.danilyanich.catmerge.ui.art.CatFace
+import io.github.danilyanich.catmerge.ui.art.CatLayer
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.theme.Ink
@@ -33,11 +35,27 @@ internal fun DrawScope.drawStage(
   if (!engine.isGameOver) {
     engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat(), paths.guide, showGuide) }
   }
+  // Ears and loose strokes can reach beyond a collision circle. Keep every face visible.
+  clipPath(paths.openBox) {
+    drawPile(engine, layout, sprites, animations, CatLayer.Back)
+    drawPile(engine, layout, sprites, animations, CatLayer.Front)
+  }
+  drawYarnLine(engine, paths)
+  drawEffects(animations.particles, layout, textMeasurer)
+}
+
+private fun DrawScope.drawPile(
+  engine: GameState,
+  layout: StageLayout,
+  sprites: CatSprites,
+  animations: CatAnimations,
+  layer: CatLayer,
+) {
   val alpha = engine.interpolation
   for (cat in engine.cats) {
     val face = animations.face(cat.id)
     val center = Offset(layout.toScreenX(cat.drawX(alpha)), layout.toScreenY(cat.drawY(alpha)))
-    if (face == CatFace.Worried) {
+    if (layer == CatLayer.Front && face == CatFace.Worried) {
       val pulse = 0.5f + 0.5f * sin(engine.time.toFloat() * 14f)
       drawCircle(
         WarningRed.copy(alpha = 0.55f + 0.35f * pulse),
@@ -77,10 +95,9 @@ internal fun DrawScope.drawStage(
       gaze = motion?.gaze ?: Offset.Zero,
       leftEar = motion?.left ?: 0f,
       rightEar = motion?.right ?: 0f,
+      layer = layer,
     )
   }
-  drawYarnLine(engine, paths)
-  drawEffects(animations.particles, layout, textMeasurer)
 }
 
 /** The held cat above the box, plus a dotted guide line down to where it lands. */

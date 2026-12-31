@@ -1,78 +1,106 @@
 package io.github.danilyanich.catmerge.ui.art
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import io.github.danilyanich.catmerge.game.CatTier
+import io.github.danilyanich.catmerge.ui.drawing.PencilSketch
+import io.github.danilyanich.catmerge.ui.drawing.Print
 import kotlin.math.abs
-import kotlin.math.ceil
 
-/**
- * Renders the body layer of every cat level once per size and keeps the bitmap. The body holds the
- * expensive parts (gradients, clipped patterns, outlines); drawing a cached bitmap is cheap even on
- * the modest GPU of the tablet. One instance serves one size per level, so the stage, the next-cat
- * bubble, and the gallery each keep their own instance.
- */
-internal class CatSprites {
-  val facePath = Path()
+/** The stage, bubble and portraits each keep one size per level. Only the art study unfolds the
+ * very long marks that extend into neighboring drawings on the original pages. */
+internal class CatSprites(private val unfolded: Boolean = false) {
+  private val entries = arrayOfNulls<Sprite>(CatTier.entries.size)
 
-  private class Entry(val radius: Float, val bitmap: ImageBitmap) {
-    var twitch: Twitch? = null
-  }
-
-  private val entries = arrayOfNulls<Entry>(CatTier.entries.size)
-
-  /** The body bitmap for [tier] at [radius] pixels; its center is the center of the cat. */
-  fun body(tier: CatTier, radius: Float): ImageBitmap {
+  fun sprite(tier: CatTier, radius: Float): Sprite {
     val entry = entries[tier.ordinal]
-    if (entry != null && abs(entry.radius - radius) < 0.5f) return entry.bitmap
-    return render(tier, radius).also { entries[tier.ordinal] = Entry(radius, it) }
-  }
-
-  fun draw(scope: DrawScope, tier: CatTier, radius: Float, left: Float, right: Float) {
-    val bitmap = body(tier, radius)
-    val corner = Offset(-bitmap.width / 2f, -bitmap.height / 2f)
-    if (left == 0f && right == 0f) {
-      scope.drawImage(bitmap, topLeft = corner)
-    } else {
-      val entry = checkNotNull(entries[tier.ordinal])
-      val twitch = entry.twitch ?: Twitch(tier, radius).also { entry.twitch = it }
-      twitch.draw(scope, left, right) { drawImage(bitmap, topLeft = corner) }
-    }
-  }
-
-  private fun render(tier: CatTier, radius: Float): ImageBitmap {
-    val half = ceil(radius * CAT_DRAWING_EXTENT).toInt() + 2
-    val bitmap = ImageBitmap(half * 2, half * 2)
-    CanvasDrawScope().draw(PixelDensity, LayoutDirection.Ltr, Canvas(bitmap), Size(half * 2f, half * 2f)) {
-      drawCatBody(tier, Offset(half.toFloat(), half.toFloat()), radius)
-    }
-    return bitmap
-  }
-
-  private companion object {
-    /** Sprites draw in raw pixels. */
-    val PixelDensity = Density(1f)
+    if (entry != null && abs(entry.radius - radius) < 0.5f) return entry
+    return Sprite(tier.drawing, radius, unfolded).also { entries[tier.ordinal] = it }
   }
 }
 
+/** Print the expensive pencil work once. Each ear turns about its own root. Expressions only
+ * need small transparent pieces, shared by every cat of the same level. */
+internal class Sprite(private val cat: CatDrawing, val radius: Float, unfolded: Boolean) {
+  private val scale = radius / cat.radius
+  private val back = cat.behind?.let { PencilSketch(cat.grain) { it(unfolded) }.print(cat.center, scale) }
+  private val left = PencilSketch(cat.grain, cat.leftEar.draw).print(cat.center, scale)
+  private val right = PencilSketch(cat.grain, cat.rightEar.draw).print(cat.center, scale)
+  private val body = PencilSketch(cat.grain, cat.body).print(cat.center, scale)
+  private val eyes = arrayOfNulls<Pair<Print, Print>>(CatFace.entries.size)
+  private val mouths = arrayOfNulls<Print>(CatFace.entries.size)
+
+  fun drawBack(scope: DrawScope, l: Float, r: Float, tint: ColorFilter?) = with(scope) {
+    back?.let { drawImage(it.image, it.offset, colorFilter = tint) }
+    rotate(-l * 19f, (cat.leftEar.pivot - cat.center) * scale) {
+      drawImage(left.image, left.offset, colorFilter = tint)
+    }
+    rotate(r * 19f, (cat.rightEar.pivot - cat.center) * scale) {
+      drawImage(right.image, right.offset, colorFilter = tint)
+    }
+  }
+
+  fun drawFront(scope: DrawScope, face: CatFace, gaze: Offset, tint: ColorFilter?) = with(scope) {
+    drawImage(body.image, body.offset, colorFilter = tint)
+    if (tint != null) return@with
+
+    val lids = if (face == CatFace.Surprised) CatFace.Idle else face
+    val pair = eyes[lids.ordinal] ?: Pair(
+      cat.eyeSketch(cat.leftEye, -1, lids).print(cat.leftEye.center, scale),
+      cat.eyeSketch(cat.rightEye, 1, lids).print(cat.rightEye.center, scale),
+    ).also { eyes[lids.ordinal] = it }
+    val look = when (face) {
+      CatFace.Idle -> gaze
+      CatFace.Expectant -> Offset(0f, -0.25f)
+      else -> Offset.Zero
+    }
+    drawEye(cat.leftEye, pair.first, look, face)
+    drawEye(cat.rightEye, pair.second, look, face)
+
+    val lips = if (cat.angular || face == CatFace.Blink || face == CatFace.Sleepy) CatFace.Idle else face
+    val mouth = mouths[lips.ordinal] ?: cat.mouthSketch(lips).print(cat.center, scale)
+      .also { mouths[lips.ordinal] = it }
+    if (cat.angular) {
+      // The large, nested triangles are the mouth itself. Keep all the little marks inside them.
+      val height = when (face) {
+        CatFace.Happy -> 0.58f
+        CatFace.Surprised -> 1.09f
+        CatFace.Expectant -> 0.82f
+        CatFace.Worried -> 0.72f
+        CatFace.Yawn -> 1.14f
+        else -> 1f
+      }
+      val pivot = (Offset(cat.mouth.x.toFloat(), cat.mouth.y.toFloat()) - cat.center) * scale
+      withTransform({ scale(1f, height, pivot) }) { drawImage(mouth.image, mouth.offset) }
+    } else {
+      drawImage(mouth.image, mouth.offset)
+    }
+  }
+
+  private fun DrawScope.drawEye(eye: Eye, print: Print, gaze: Offset, face: CatFace) {
+    val point = (eye.center - cat.center + gaze * eye.w.toFloat()) * scale
+    val zoom = when (face) {
+      CatFace.Surprised -> 1.35f
+      CatFace.Expectant -> 1.16f
+      else -> 1f
+    }
+    if (zoom == 1f) drawImage(print.image, point + print.offset)
+    else withTransform({ scale(zoom, zoom, point) }) { drawImage(print.image, point + print.offset) }
+  }
+}
+
+/** In the pile, even the longest ear goes behind the neighboring faces. */
+internal enum class CatLayer { Back, Front, Both }
+
 /**
- * Draws a whole cat: the body from [sprites] (or as vectors when [sprites] is null) and the face on top.
- *
- * @param angle rotation in radians, counterclockwise like the physics world.
- * @param scaleX squash and stretch along the screen axes, independent of the rotation.
- * @param pivotY the point that stays in place while scaling, in radii below the center: 0 for the
- *   center (a pop), 1 for the bottom (a landing).
+ * [angle] is counterclockwise in radians, like the physics world. Squash and stretch use the
+ * screen axes. [pivotY] is in radii below the center: 0 for a pop, 1 for a landing.
  */
 internal fun DrawScope.drawCat(
-  sprites: CatSprites?,
+  sprites: CatSprites,
   tier: CatTier,
   center: Offset,
   radius: Float,
@@ -84,19 +112,17 @@ internal fun DrawScope.drawCat(
   gaze: Offset = Offset.Zero,
   leftEar: Float = 0f,
   rightEar: Float = 0f,
+  silhouette: ColorFilter? = null,
+  layer: CatLayer = CatLayer.Both,
 ) {
   withTransform({
     translate(center.x, center.y)
     if (scaleX != 1f || scaleY != 1f) scale(scaleX, scaleY, pivot = Offset(0f, pivotY * radius))
-    // Compose rotates clockwise for positive degrees, because the screen y points down.
     rotate(-angle * RADIANS_TO_DEGREES, pivot = Offset.Zero)
   }) {
-    if (sprites != null) {
-      sprites.draw(this, tier, radius, leftEar, rightEar)
-    } else {
-      drawCatBody(tier, Offset.Zero, radius)
-    }
-    drawCatFace(tier, Offset.Zero, radius, face, sprites?.facePath ?: Path(), gaze)
+    val sprite = sprites.sprite(tier, radius)
+    if (layer != CatLayer.Front) sprite.drawBack(this, leftEar, rightEar, silhouette)
+    if (layer != CatLayer.Back) sprite.drawFront(this, face, gaze, silhouette)
   }
 }
 

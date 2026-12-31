@@ -165,6 +165,21 @@ internal class StagePaths(config: GameConfig, layout: StageLayout) {
   private val lineY = config.dangerLineY
   val left = Offset(layout.toScreenX(0f), layout.toScreenY(lineY))
   val right = Offset(layout.toScreenX(config.boxWidth), layout.toScreenY(lineY))
+  // The sides and floor cover loose marks. Above the rim a falling cat has room for both ears.
+  val openBox = Path().apply {
+    val rim = layout.toScreenY(config.boxHeight)
+    val floor = layout.toScreenY(0f)
+    val stage = layout.stage
+    moveTo(stage.left, 0f)
+    lineTo(stage.left, rim)
+    lineTo(left.x, rim)
+    lineTo(left.x, floor)
+    lineTo(right.x, floor)
+    lineTo(right.x, rim)
+    lineTo(stage.right, rim)
+    lineTo(stage.right, 0f)
+    close()
+  }
   val sag = Offset((left.x + right.x) / 2, left.y + 0.3f * scale)
   val yarn = Path().apply {
     moveTo(left.x, left.y)
