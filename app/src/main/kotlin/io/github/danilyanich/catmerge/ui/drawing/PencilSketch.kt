@@ -12,7 +12,11 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
@@ -60,7 +64,11 @@ internal class PencilSketch(private val grain: Float = 0.6f, draw: PencilSketch.
     marks += Mark(path, box, rgb, pressure, width, angle)
   }
 
-  fun print(origin: Offset, scale: Float): Print {
+  /** Long strokes on paper and cardboard get their grain from the paper. Subdividing each
+   * sweep into tiny fragments, as on the fur, stalls the first frame of a screen. */
+  fun printSurface(scale: Float) = print(Offset.Zero, scale, roughHatching = false)
+
+  fun print(origin: Offset, scale: Float, roughHatching: Boolean = true): Print {
     val left = floor((bounds.left - origin.x) * scale) - 2
     val top = floor((bounds.top - origin.y) * scale) - 2
     val width = ceil((bounds.right - origin.x) * scale - left).toInt() + 2
@@ -75,7 +83,7 @@ internal class PencilSketch(private val grain: Float = 0.6f, draw: PencilSketch.
         strokeJoin = Paint.Join.ROUND
       }
       val random = Random(31 * origin.x.toInt() + origin.y.toInt())
-      for (mark in marks) mark.draw(this, paint, random, scale)
+      for (mark in marks) mark.draw(this, paint, random, scale, roughHatching)
     }
     addPaperGrain(canvas, scale, grain)
     return Print(image, Offset(left, top))
@@ -93,14 +101,17 @@ private class Mark(
   val width: Float,
   val angle: Int?,
 ) {
-  fun draw(canvas: Canvas, paint: Paint, random: Random, scale: Float) {
+  fun draw(canvas: Canvas, paint: Paint, random: Random, scale: Float, roughHatching: Boolean) {
     paint.color = rgb
     paint.pathEffect = null
     if (angle != null || width == 0f) {
       paint.style = Paint.Style.FILL
       paint.alpha = (pressure * if (angle == null) 255 else 86).roundToInt()
       canvas.drawPath(path, paint)
-      if (angle != null) canvas.withClip(path) { hatch(this, paint, random, angle) }
+      if (angle != null) canvas.withClip(path) {
+        if (roughHatching) paint.pathEffect = softEdge
+        hatch(this, paint, random, angle)
+      }
     } else {
       // Hairlines need a little more lead on the smallest pictures.
       val weight = maxOf(width, minOf(1.24f / scale, 6f))
@@ -122,7 +133,6 @@ private class Mark(
     val span = hypot(box.width(), box.height()) * 0.5f
     val sweep = Path()
     paint.style = Paint.Style.STROKE
-    paint.pathEffect = softEdge
     var y = -span
     while (y < span) {
       // A wrist moves in short, slightly curved runs. A return pass only covers part of a run.
@@ -157,6 +167,11 @@ private val paper by lazy {
     else (((0.39f - height) * 76).toInt() shl 24) or 0x493227
   }
   createBitmap(side, side).apply { setPixels(pixels, 0, side, 0, 0, side, side) }
+}
+
+/** A faint repeat of the same fibers on the uncolored parts of the sheet. */
+internal val paperGrain by lazy {
+  ShaderBrush(ImageShader(paper.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
 }
 
 private fun addPaperGrain(canvas: Canvas, scale: Float, strength: Float) {

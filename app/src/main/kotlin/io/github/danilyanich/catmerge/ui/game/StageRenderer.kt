@@ -1,12 +1,10 @@
 package io.github.danilyanich.catmerge.ui.game
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import io.github.danilyanich.catmerge.game.Cat
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameState
@@ -14,8 +12,8 @@ import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatLayer
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
-import io.github.danilyanich.catmerge.ui.theme.Ink
-import io.github.danilyanich.catmerge.ui.theme.WarningRed
+import io.github.danilyanich.catmerge.ui.drawing.Print
+import io.github.danilyanich.catmerge.ui.drawing.drawPrint
 import kotlin.math.sin
 
 /**
@@ -28,7 +26,7 @@ internal fun DrawScope.drawStage(
   layout: StageLayout,
   sprites: CatSprites,
   animations: CatAnimations,
-  textMeasurer: TextMeasurer,
+  points: Handwriting,
   paths: StagePaths,
   showGuide: Boolean,
 ) {
@@ -41,7 +39,7 @@ internal fun DrawScope.drawStage(
     drawPile(engine, layout, sprites, animations, CatLayer.Front)
   }
   drawYarnLine(engine, paths)
-  drawEffects(animations.particles, layout, textMeasurer)
+  drawEffects(animations.particles, layout, points)
 }
 
 private fun DrawScope.drawPile(
@@ -57,11 +55,9 @@ private fun DrawScope.drawPile(
     val center = Offset(layout.toScreenX(cat.drawX(alpha)), layout.toScreenY(cat.drawY(alpha)))
     if (layer == CatLayer.Front && face == CatFace.Worried) {
       val pulse = 0.5f + 0.5f * sin(engine.time.toFloat() * 14f)
-      drawCircle(
-        WarningRed.copy(alpha = 0.55f + 0.35f * pulse),
-        (cat.radius + 0.07f + 0.07f * pulse) * layout.scale,
-        center,
-        style = Stroke(width = 0.1f * layout.scale),
+      drawLoop(
+        center, (cat.radius + 0.07f + 0.07f * pulse) * layout.scale, 0.1f * layout.scale,
+        Color(0xFFC0162D), 0.55f + 0.35f * pulse,
       )
     }
     var scaleX = 1f
@@ -107,18 +103,15 @@ private fun DrawScope.drawDropper(
   layout: StageLayout,
   sprites: CatSprites,
   clock: Float,
-  guide: PathEffect,
+  guide: Print,
   showGuide: Boolean,
 ) {
   val x = layout.toScreenX(engine.aimX)
-  if (showGuide) drawLine(
-    color = Ink.copy(alpha = 0.22f),
-    start = Offset(x, layout.toScreenY(engine.config.dropY - tier.radius)),
-    end = Offset(x, layout.toScreenY(engine.landingBottom(engine.aimX, tier.radius))),
-    strokeWidth = 0.07f * layout.scale,
-    cap = StrokeCap.Round,
-    pathEffect = guide,
-  )
+  if (showGuide) {
+    val top = layout.toScreenY(engine.config.dropY - tier.radius)
+    val end = layout.toScreenY(engine.landingBottom(engine.aimX, tier.radius))
+    if (end > top) clipRect(top = top, bottom = end) { drawPrint(guide, Offset(x, top)) }
+  }
   // The waiting cat bobs gently and blinks now and then.
   val bob = sin(clock * 2.4f) * 0.06f
   val face = if (isBlinking(seed = 0, time = clock.toDouble())) CatFace.Blink else CatFace.Idle

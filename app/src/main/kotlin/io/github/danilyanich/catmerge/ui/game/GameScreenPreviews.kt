@@ -67,7 +67,9 @@ internal fun PreviewScreen(
   cardPreview: Float = 1f,
 ) {
   animations.update(0f, engine)
-  GameScreenContent(engine, animations, { 0L }, state, GameActions(), victoryPreview, cardPreview)
+  GameViewport(engine.config) { layout, sizes, _ ->
+    GameScreenContent(layout, sizes, engine, animations, { 0L }, state, GameActions(), victoryPreview, cardPreview)
+  }
 }
 
 // The sizes match the Lenovo Idea Tab Plus in portrait with its display-size setting (about 941 x 1506 dp).

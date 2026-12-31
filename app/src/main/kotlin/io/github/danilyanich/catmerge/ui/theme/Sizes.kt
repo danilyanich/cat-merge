@@ -30,8 +30,6 @@ internal data class Sizes(
   val cardPaddingY: Dp,
   /** Between the rows of a card. */
   val cardGap: Dp,
-  val cardCorner: Dp,
-  val cardBorder: Dp,
   /** The crown of the best score on the pause card. */
   val cardCrown: Dp,
   /** Play and play again. */
@@ -65,8 +63,6 @@ internal data class Sizes(
         cardPaddingX = 16.dp,
         cardPaddingY = 16.dp,
         cardGap = 16.dp,
-        cardCorner = 24.dp,
-        cardBorder = 4.dp,
         cardCrown = 32.dp,
         primaryButton = 112.dp,
         secondaryButton = 56.dp,
@@ -89,8 +85,6 @@ internal data class Sizes(
         cardPaddingX = 56.dp,
         cardPaddingY = 40.dp,
         cardGap = 28.dp,
-        cardCorner = 40.dp,
-        cardBorder = 6.dp,
         cardCrown = 44.dp,
         primaryButton = 168.dp,
         secondaryButton = 88.dp,
@@ -124,8 +118,6 @@ internal data class Sizes(
         cardPaddingX = size(c.cardPaddingX, r.cardPaddingX),
         cardPaddingY = size(c.cardPaddingY, r.cardPaddingY),
         cardGap = size(c.cardGap, r.cardGap),
-        cardCorner = size(c.cardCorner, r.cardCorner),
-        cardBorder = size(c.cardBorder, r.cardBorder),
         cardCrown = size(c.cardCrown, r.cardCrown),
         primaryButton = size(c.primaryButton, r.primaryButton),
         secondaryButton = size(c.secondaryButton, r.secondaryButton),
@@ -139,7 +131,6 @@ internal data class Sizes(
 }
 
 /**
- * The height that a layout reserves for one line of digits of [size]. One line is about 1.17 times as
- * tall as the font size at the normal system font size; the rest is room to spare.
+ * The height that a layout reserves for one line of handwriting, including the space above and below.
  */
 internal fun numberHeight(size: TextUnit): Dp = (size.value * 1.2f).dp

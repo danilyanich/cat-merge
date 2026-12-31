@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.drawing.PencilSketch
 import io.github.danilyanich.catmerge.ui.drawing.Print
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /** The stage, bubble and portraits each keep one size per level. Only the art study unfolds the
@@ -15,10 +17,19 @@ import kotlin.math.abs
 internal class CatSprites(private val unfolded: Boolean = false) {
   private val entries = arrayOfNulls<Sprite>(CatTier.entries.size)
 
-  fun sprite(tier: CatTier, radius: Float): Sprite {
-    val entry = entries[tier.ordinal]
-    if (entry != null && abs(entry.radius - radius) < 0.5f) return entry
-    return Sprite(tier.drawing, radius, unfolded).also { entries[tier.ordinal] = it }
+  private fun cached(tier: CatTier, radius: Float) =
+    entries[tier.ordinal]?.takeIf { abs(it.radius - radius) < 0.5f }
+
+  fun sprite(tier: CatTier, radius: Float): Sprite =
+    cached(tier, radius) ?: Sprite(tier.drawing, radius, unfolded).also { entries[tier.ordinal] = it }
+
+  /** Only the printing runs on a worker. Reads, publication and expression changes stay on the
+   * UI thread. A draw that got there first keeps its own sprite and any faces it has made. */
+  suspend fun prepare(tier: CatTier, radius: Float) {
+    val previous = entries[tier.ordinal]
+    if (cached(tier, radius) != null) return
+    val sprite = withContext(Dispatchers.Default) { Sprite(tier.drawing, radius, unfolded) }
+    if (entries[tier.ordinal] === previous) entries[tier.ordinal] = sprite
   }
 }
 

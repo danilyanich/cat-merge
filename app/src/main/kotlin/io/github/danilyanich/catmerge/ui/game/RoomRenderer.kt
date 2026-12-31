@@ -1,170 +1,152 @@
 package io.github.danilyanich.catmerge.ui.game
 
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StampedPathEffectStyle
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.scale
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameState
-import io.github.danilyanich.catmerge.ui.theme.BoxInside
-import io.github.danilyanich.catmerge.ui.theme.Cardboard
-import io.github.danilyanich.catmerge.ui.theme.CardboardShadow
-import io.github.danilyanich.catmerge.ui.theme.RoomWall
-import io.github.danilyanich.catmerge.ui.theme.WarningRed
-import io.github.danilyanich.catmerge.ui.theme.Yarn
+import io.github.danilyanich.catmerge.ui.art.GRAPHITE
+import io.github.danilyanich.catmerge.ui.art.PAPER
+import io.github.danilyanich.catmerge.ui.art.ROSE
+import io.github.danilyanich.catmerge.ui.drawing.PencilSketch
+import io.github.danilyanich.catmerge.ui.drawing.drawPrint
+import io.github.danilyanich.catmerge.ui.drawing.paperGrain
+import io.github.danilyanich.catmerge.ui.drawing.sketch
+import io.github.danilyanich.catmerge.ui.drawing.wallpaper
+import io.github.danilyanich.catmerge.ui.theme.BRICK
+import io.github.danilyanich.catmerge.ui.theme.OCHRE
+import io.github.danilyanich.catmerge.ui.theme.RASPBERRY
+import io.github.danilyanich.catmerge.ui.theme.UMBER
 import kotlin.math.sin
 
-/** Draws the room and the cardboard box. Nothing here moves, so it lives in its own drawing layer. */
-internal fun DrawScope.drawRoomAndBox(config: GameConfig, layout: StageLayout) {
-  drawRoom(config, layout)
-  drawBox(config, layout)
-}
+// Forty pencil coordinates per world unit. The inner walls are x=0 and x=w; the floor is y=h.
+private const val UNIT = 40f
+private const val WALL = WorldFrame.WALL_THICKNESS * UNIT
 
-private fun DrawScope.drawRoom(config: GameConfig, layout: StageLayout) {
-  val scale = layout.scale
-
-  // Wallpaper with small dots in staggered rows.
-  val spacing = 1.4f * scale
-  val dot = 0.06f * scale
-  var y = spacing / 2
-  var row = 0
-  while (y < size.height) {
-    var x = if (row % 2 == 0) spacing / 2 else spacing
-    while (x < size.width) {
-      drawCircle(WallpaperDot, radius = dot, center = Offset(x, y))
-      x += spacing
-    }
-    y += spacing * 0.87f
-    row++
-  }
-
-  // The floor starts behind the box, so the box stands on it.
-  val floorTop = layout.toScreenY(FLOOR_LINE)
-  val baseboard = 0.28f * scale
-  drawRect(Baseboard, topLeft = Offset(0f, floorTop - baseboard), size = Size(size.width, baseboard))
-  drawRect(Floor, topLeft = Offset(0f, floorTop), size = Size(size.width, size.height - floorTop))
-  var plank = floorTop + 0.55f * scale
-  while (plank < size.height) {
-    drawLine(FloorLine, Offset(0f, plank), Offset(size.width, plank), strokeWidth = 0.04f * scale)
-    plank += 0.55f * scale
-  }
-
-  // A soft shadow under the box.
-  val shadowCenter = Offset(layout.toScreenX(config.boxWidth / 2), layout.toScreenY(-WorldFrame.WALL_THICKNESS))
-  val shadowWidth = (config.boxWidth + 2.4f) * scale
-  val shadowHeight = 0.9f * scale
-  drawOval(
-    brush =
-      Brush.radialGradient(
-        0f to Color.Black.copy(alpha = 0.2f),
-        1f to Color.Transparent,
-        center = shadowCenter,
-        radius = shadowWidth / 2,
-      ),
-    topLeft = shadowCenter - Offset(shadowWidth / 2, shadowHeight / 2),
-    size = Size(shadowWidth, shadowHeight),
-  )
-}
-
-private fun DrawScope.drawBox(config: GameConfig, layout: StageLayout) {
-  val scale = layout.scale
-  val wall = WorldFrame.WALL_THICKNESS
-  val width = config.boxWidth
-  val height = config.boxHeight
-  val corner = CornerRadius(0.15f * scale)
-
-  fun worldRect(brush: Brush, left: Float, bottom: Float, right: Float, top: Float) {
-    drawRoundRect(
-      brush = brush,
-      topLeft = Offset(layout.toScreenX(left), layout.toScreenY(top)),
-      size = Size((right - left) * scale, (top - bottom) * scale),
-      cornerRadius = corner,
-    )
-  }
-
-  fun worldRect(color: Color, left: Float, bottom: Float, right: Float, top: Float) =
-    worldRect(Brush.linearGradient(listOf(color, color)), left, bottom, right, top)
-
-  // The inside gets darker toward the bottom, which gives the box some depth.
-  worldRect(
-    Brush.verticalGradient(
-      listOf(BoxInside, BoxInsideDeep),
-      startY = layout.toScreenY(height),
-      endY = layout.toScreenY(0f),
-    ),
-    0f,
-    0f,
-    width,
-    height,
-  )
-
-  // Open flaps lean outward from the rim.
-  drawFlap(layout, pivotX = -wall, height = height, degrees = -25f, left = -wall, right = 0f)
-  drawFlap(layout, pivotX = width + wall, height = height, degrees = 25f, left = width, right = width + wall)
-
-  worldRect(Cardboard, -wall, 0f, 0f, height)
-  worldRect(Cardboard, width, 0f, width + wall, height)
-  for (offset in listOf(0.14f, 0.27f, 0.4f)) {
-    drawWorldLine(layout, CorrugationLine, -wall + offset, 0.15f, -wall + offset, height - 0.15f, 0.025f)
-    drawWorldLine(layout, CorrugationLine, width + offset - 0.04f, 0.15f, width + offset - 0.04f, height - 0.15f, 0.025f)
-  }
-  // Light catches the inner edges of the walls.
-  drawWorldLine(layout, CardboardLight, -0.04f, 0.1f, -0.04f, height - 0.1f, 0.05f)
-  drawWorldLine(layout, CardboardLight, width + 0.04f, 0.1f, width + 0.04f, height - 0.1f, 0.05f)
-
-  worldRect(CardboardShadow, -wall, -wall, width + wall, 0f)
-  drawWorldLine(layout, CardboardLight.copy(alpha = 0.7f), -wall + 0.1f, -0.06f, width + wall - 0.1f, -0.06f, 0.05f)
-}
-
-private fun DrawScope.drawFlap(layout: StageLayout, pivotX: Float, height: Float, degrees: Float, left: Float, right: Float) {
-  val pivot = Offset(layout.toScreenX(pivotX), layout.toScreenY(height))
-  rotate(degrees, pivot) {
-    drawRoundRect(
-      color = CardboardLight,
-      topLeft = Offset(layout.toScreenX(left), layout.toScreenY(height + FLAP_LENGTH)),
-      size = Size((right - left) * layout.scale, (FLAP_LENGTH + 0.1f) * layout.scale),
-      cornerRadius = CornerRadius(0.12f * layout.scale),
-    )
+/** Separate strips keep the empty middle of a large box out of the bitmap cache. */
+internal fun Modifier.roomAndBox(config: GameConfig, layout: StageLayout) = wallpaper().drawWithCache {
+  // During a zero-height layout pass the screen can span millions of world units.
+  if (layout.scale < 1f) return@drawWithCache onDrawBehind {}
+  val scale = layout.scale / UNIT
+  val w = config.boxWidth * UNIT
+  val h = config.boxHeight * UNIT
+  val rim = Offset(layout.toScreenX(0f), layout.toScreenY(config.boxHeight))
+  val base = Offset(rim.x, layout.toScreenY(0f))
+  val floor = PencilSketch {
+    floorboards(-base.x / scale, (size.width - base.x) / scale, (size.height - base.y) / scale, w)
+  }.printSurface(scale)
+  val left = PencilSketch { side(h, left = true) }.printSurface(scale)
+  val right = PencilSketch { side(h, left = false) }.printSurface(scale)
+  val bottom = PencilSketch { bottom(w) }.printSurface(scale)
+  val inside = Size(w * scale, h * scale)
+  onDrawBehind {
+    drawPrint(floor, base)
+    drawRect(Color(0xFFFFEBD0), rim, inside)
+    drawRect(paperGrain, rim, inside, alpha = 0.94f)
+    drawPrint(left, rim)
+    val other = rim + Offset(inside.width, 0f)
+    scale(-1f, 1f, other) { drawPrint(right, other) }
+    drawPrint(bottom, base)
   }
 }
 
-private fun DrawScope.drawWorldLine(
-  layout: StageLayout,
-  color: Color,
-  x1: Float,
-  y1: Float,
-  x2: Float,
-  y2: Float,
-  width: Float,
-) {
-  drawLine(
-    color = color,
-    start = Offset(layout.toScreenX(x1), layout.toScreenY(y1)),
-    end = Offset(layout.toScreenX(x2), layout.toScreenY(y2)),
-    strokeWidth = width * layout.scale,
-    cap = StrokeCap.Round,
-  )
+private fun PencilSketch.floorboards(l: Float, r: Float, b: Float, w: Float) {
+  val wood = "M$l -40 L$r -40 L$r $b L$l $b Z"
+  fill(0xFFEACD, wood)
+  shade(OCHRE, wood, 1, 5f, 0.48f)
+  line(PAPER, 10f, "M$l -46 L$r -46")
+  line(UMBER, 1.6f, "M$l -51 Q0 -53 $r -51 M$l -40 L$r -40", 0.69f)
+  var y = -18
+  while (y < b) {
+    line(UMBER, 1.4f, "M$l $y Q${w * 0.7f} ${y - 2} $r ${y + 1}", 0.51f)
+    line(OCHRE, 2f, "M$l ${y - 7} L26 ${y - 10} M${w - 30} ${y - 8} L$r ${y - 4}", 0.62f)
+    y += 22
+  }
+  shade(UMBER, "M-57 18 Q2 6 ${w + 57} 17 Q${w + 39} 31 ${w / 2} 29 Q-38 30 -57 18", 0, 4f, 0.71f)
 }
 
-/**
- * The yarn string across the box marks the danger line. During a warning it glows and pulses, and it
- * turns red as the game over comes closer. It draws in front of the cats, so it always stays visible.
- */
+/** Hand-cut flaps, a dark fold, and three differently weighted corrugations. Only the outside
+ * edge wanders. The long pencil marks inside the box are much lighter than the cardboard. */
+private fun PencilSketch.side(h: Float, left: Boolean) {
+  val flap = if (left) "M-20 1 L-38 -34 L-20 -44 Q-12 -27 0 0 Z" else "M-20 1 L-36 -37 L-17 -43 L0 0 Z"
+  fill(0xFFDE9F, flap)
+  shade(OCHRE, flap, if (left) 61 else 74, 3f, 0.73f)
+  line(UMBER, 1.45f, flap)
+  line(OCHRE, 1.9f, "M-31 -36 L-14 1 M-24 -41 L-8 -3 M-37 -29 L-23 -1", 0.91f)
+  val middle = h * if (left) 0.58f else 0.41f
+  val cardboard = "M0 0 L0 $h L-20 $h Q-22 $middle -19 ${h * 0.33f} L-20 0 Z"
+  fill(0xFFE2AC, cardboard)
+  shade(OCHRE, cardboard, if (left) 88 else 92, 3.8f, 0.9f)
+  line(UMBER, 1.8f, "$cardboard M-21 -1 L-1 1", 0.94f)
+  line(UMBER, 1.2f, "M-14 4 Q-16 $middle -14 ${h - 3} M-8 9 L-10 $middle L-9 ${h - 14}", 0.65f)
+  line(PAPER, 2f, "M-3 3 Q-4 $middle -3 ${h - 2} M-16 13 L-17 $middle", 0.74f)
+  line(OCHRE, 2.5f, "M-22 81 L-21 7 M-6 $middle L-6 $h M-18 ${h - 4} L-16 ${h - 145}", 0.68f)
+  val edge = "M1 0 L8 89 L6 $middle L19 ${h - 12} L0 $h Z"
+  shade(OCHRE, edge, 88, 4f, 0.28f)
+  line(OCHRE, 1.8f, "M8 6 L3 162 M6 35 L12 195 M2 $middle L11 ${h - 13}", 0.26f)
+}
+
+private fun PencilSketch.bottom(w: Float) {
+  val bottom = "M-${WALL} 0 H${w + WALL} L${w + WALL - 1} $WALL Q${w / 2} ${WALL - 2} -$WALL $WALL Z"
+  fill(0xE2B576, bottom)
+  shade(UMBER, bottom, 1, 4f, 0.58f)
+  line(UMBER, 2f, bottom)
+  line(OCHRE, 3f, "M-18 17 L${w + 17} 15 M-9 13 L${w * 0.43f} 11 M${w * 0.63f} 9 L${w + 16} 10", 0.91f)
+  line(PAPER, 2f, "M-16 3 Q${w / 2} 5 ${w + 14} 3", 0.69f)
+  shade(OCHRE, "M1 0 V-19 Q${w / 2} -4 ${w - 1} -23 V0 Z", -2, 4f, 0.31f)
+}
+
+internal fun Modifier.nextBubble() = sketch(160f) {
+  val loop = "M74 6 Q142 1 153 67 C164 123 119 162 62 152 Q-1 136 7 70 Q16 12 74 6 Z"
+  fill(PAPER, loop)
+  line(OCHRE, 2.6f, loop, 0.79f)
+  line(OCHRE, 1.9f, "M15 49 Q36 1 94 9 M46 145 Q113 176 149 108", 0.6f)
+  line(ROSE, 4f, "M112 11 L143 32 M121 22 L140 38", 0.66f)
+}
+
+/** The guide, twisted yarn and its red overprint are registered to the same stage as the cats. */
 internal class StagePaths(config: GameConfig, layout: StageLayout) {
-  val scale = layout.scale
-  val guide = PathEffect.dashPathEffect(floatArrayOf(0.01f, 0.12f * scale * 2))
-  private val lineY = config.dangerLineY
-  val left = Offset(layout.toScreenX(0f), layout.toScreenY(lineY))
-  val right = Offset(layout.toScreenX(config.boxWidth), layout.toScreenY(lineY))
+  private val scale = layout.scale / UNIT
+  private val w = config.boxWidth * UNIT
+  val left = Offset(layout.toScreenX(0f), layout.toScreenY(config.dangerLineY))
+  private val right = layout.toScreenX(config.boxWidth)
+  val guide = PencilSketch {
+    var y = 0
+    while (y < config.dropY * UNIT) {
+      line(GRAPHITE, 2.6f, if (y % 3 == 0) "M-0.6 $y L0 ${y + 4}" else "M0 $y L-0.4 ${y + 2}", 0.51f)
+      y += 10
+    }
+  }.print(Offset.Zero, scale)
+  val yarn = yarn(RASPBERRY, ROSE, 0x952642)
+  val warning = yarn(0xB70D20, 0xFF5941, 0x711425)
+  val glow = PencilSketch {
+    line(BRICK, 16f, "M0 0 Q${w / 2} 12 $w 0")
+  }.print(Offset.Zero, scale)
+
+  private fun yarn(color: Int, light: Int, dark: Int) = PencilSketch(grain = 0.46f) {
+    line(color, 4.5f, "M0 0 Q${w / 2} 12 $w 0")
+    val turns = buildString {
+      for (x in 2 until w.toInt() - 3 step 8) {
+        val t = x / w
+        val y = 24 * t * (1 - t)
+        append("M$x ${y + 1.6f} Q${x + 1} ${y - 1} ${x + 4} ${y - 1.9f} ")
+      }
+    }
+    line(light, 1.9f, turns, 0.87f)
+    line(dark, 1f, "M0 2 Q${w / 2} 14 $w 2", 0.69f)
+    for (x in listOf(0f, w)) {
+      val knot = "M$x -5 q6 1 5 6 q-1 6 -7 4 q-6 -3 -2 -8 Z"
+      fill(color, knot)
+      line(dark, 1.8f, knot)
+      line(light, 1.6f, "M${x - 3} 2 l4 -5")
+    }
+  }.print(Offset.Zero, scale)
+
   // The sides and floor cover loose marks. Above the rim a falling cat has room for both ears.
   val openBox = Path().apply {
     val rim = layout.toScreenY(config.boxHeight)
@@ -174,61 +156,20 @@ internal class StagePaths(config: GameConfig, layout: StageLayout) {
     lineTo(stage.left, rim)
     lineTo(left.x, rim)
     lineTo(left.x, floor)
-    lineTo(right.x, floor)
-    lineTo(right.x, rim)
+    lineTo(right, floor)
+    lineTo(right, rim)
     lineTo(stage.right, rim)
     lineTo(stage.right, 0f)
     close()
   }
-  val sag = Offset((left.x + right.x) / 2, left.y + 0.3f * scale)
-  val yarn = Path().apply {
-    moveTo(left.x, left.y)
-    quadraticTo(sag.x, sag.y, right.x, right.y)
-  }
-  private val twist = Path().apply {
-    moveTo(-0.02f * scale, 0.045f * scale)
-    lineTo(0.01f * scale, -0.045f * scale)
-    lineTo(0.03f * scale, -0.045f * scale)
-    lineTo(0f, 0.045f * scale)
-    close()
-  }
-  val marks = Stroke(width = 0.09f * scale,
-    pathEffect = PathEffect.stampedPathEffect(twist, 0.11f * scale, 0f, StampedPathEffectStyle.Rotate))
 }
 
 internal fun DrawScope.drawYarnLine(engine: GameState, paths: StagePaths) = with(paths) {
   val progress = engine.warningProgress
   if (engine.isWarning) {
     val pulse = 0.5f + 0.5f * sin(engine.time.toFloat() * 14f)
-    drawPath(
-      yarn,
-      WarningRed.copy(alpha = (0.2f + 0.3f * progress) * pulse),
-      style = Stroke(width = 0.4f * scale, cap = StrokeCap.Round),
-    )
+    drawPrint(glow, left, (0.2f + 0.3f * progress) * pulse)
   }
-
-  val color = lerp(Yarn, WarningRed, progress)
-  drawPath(yarn, color, style = Stroke(width = 0.09f * scale, cap = StrokeCap.Round))
-  // Slanted marks along the string make it look twisted, like real yarn.
-  drawPath(
-    yarn,
-    lerp(YarnDark, Color(0xFF7A1020), progress).copy(alpha = 0.55f),
-    style = marks,
-  )
-  for (pin in listOf(left, right)) drawCircle(YarnDark, radius = 0.1f * scale, center = pin)
+  drawPrint(yarn, left)
+  if (progress > 0f) drawPrint(warning, left, progress)
 }
-
-/** Height of the line where the wall meets the floor, behind the box. */
-private const val FLOOR_LINE = 1f
-
-/** Length of an open box flap. */
-private const val FLAP_LENGTH = 1f
-
-private val WallpaperDot = lerp(RoomWall, Color(0xFFE0B98A), 0.25f)
-private val Baseboard = Color(0xFFFFF7EC)
-private val Floor = Color(0xFFD9A56C)
-private val FloorLine = Color(0xFFC08A52)
-private val BoxInsideDeep = Color(0xFFE6C496)
-private val CardboardLight = Color(0xFFE8B77E)
-private val CorrugationLine = CardboardShadow.copy(alpha = 0.35f)
-private val YarnDark = Color(0xFFB84358)

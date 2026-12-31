@@ -1,25 +1,47 @@
 package io.github.danilyanich.catmerge.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.danilyanich.catmerge.game.CatCollection
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameEngine
 import io.github.danilyanich.catmerge.game.GameEvent
 import io.github.danilyanich.catmerge.ui.art.CatGallery
+import io.github.danilyanich.catmerge.ui.art.CatSprites
+import io.github.danilyanich.catmerge.ui.art.LauncherIconPreview
+import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.drawing.paperSheet
+import io.github.danilyanich.catmerge.ui.drawing.wallpaper
 import io.github.danilyanich.catmerge.ui.gallery.GalleryPreview
 import io.github.danilyanich.catmerge.ui.gallery.GalleryScreen
+import io.github.danilyanich.catmerge.ui.gallery.drawPetPose
+import io.github.danilyanich.catmerge.ui.gallery.petPose
+import io.github.danilyanich.catmerge.ui.game.BestScore
 import io.github.danilyanich.catmerge.ui.game.CatAnimations
+import io.github.danilyanich.catmerge.ui.game.GameIcon
 import io.github.danilyanich.catmerge.ui.game.GameOverPreview
 import io.github.danilyanich.catmerge.ui.game.GameScreenPreview
 import io.github.danilyanich.catmerge.ui.game.GameScreenWarningPreview
 import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
+import io.github.danilyanich.catmerge.ui.game.Handwriting
+import io.github.danilyanich.catmerge.ui.game.PRESSED_SCALE
 import io.github.danilyanich.catmerge.ui.game.PausedPreview
 import io.github.danilyanich.catmerge.ui.game.PreviewScreen
+import io.github.danilyanich.catmerge.ui.game.RoundIconButton
+import io.github.danilyanich.catmerge.ui.game.ScoreNumber
+import io.github.danilyanich.catmerge.ui.game.drawPetHeart
 import io.github.danilyanich.catmerge.ui.game.previewEngine
 import io.github.danilyanich.catmerge.ui.game.previewGameOverEngine
 import io.github.danilyanich.catmerge.ui.game.previewState
@@ -132,6 +154,20 @@ internal fun LayoutChain() {
   PreviewScreen(engine, effects, previewState(engine, Screen.Playing))
 }
 
+/** A fixed frame after the flash. The bonus, hearts, and confetti use the live particle system. */
+@LayoutSizes
+@Composable
+internal fun LayoutLionPair() {
+  val engine = remember { previewEngine() }
+  val effects = remember {
+    CatAnimations().apply {
+      onEvent(GameEvent.LionsVanished(5f, 6f, engine.config.lionPairBonus), engine)
+      repeat(30) { update(1f / 60, engine) }
+    }
+  }
+  PreviewScreen(engine, effects, previewState(engine, Screen.Playing, score = 24380))
+}
+
 @LayoutSizes
 @Composable
 internal fun LayoutPaused() = PausedPreview()
@@ -208,6 +244,102 @@ internal fun LayoutBigNumbersMenu() = LargeFont {
 internal fun LayoutBigNumbersGallery() = LargeFont {
   GalleryScreen(CatCollection(CatTier.entries.associateWith { 999 - 37 * it.ordinal }), {}, {}, {})
 }
+
+/** Every picture button at rest, then pressed. The hit areas keep their full size. */
+@LayoutSizes
+@Composable
+internal fun LayoutControls() {
+  val rows = listOf(
+    listOf(GameIcon.Play, GameIcon.Pause, GameIcon.Restart, GameIcon.PlayAgain),
+    listOf(GameIcon.Home, GameIcon.Back, GameIcon.Gallery, GameIcon.Check),
+    listOf(GameIcon.MusicOn, GameIcon.MusicOff, GameIcon.SoundOn, GameIcon.SoundOff),
+  )
+  BoxWithConstraints(
+    Modifier.fillMaxSize().wallpaper().windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    val side = minOf(maxWidth / 5, maxHeight / 8, 144.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(side / 3)) {
+      for (scale in listOf(1f, PRESSED_SCALE)) {
+        Column(Modifier.paperSheet().padding(side / 5), verticalArrangement = Arrangement.spacedBy(side / 6)) {
+          for (row in rows) {
+            Row(horizontalArrangement = Arrangement.spacedBy(side / 6)) {
+              for (icon in row) {
+                RoundIconButton(icon, {}, side, Modifier.graphicsLayer(scaleX = scale, scaleY = scale))
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/** Both weights, both signs, ten digits under a width constraint, and floating points over fur. */
+@LayoutSizes
+@Composable
+internal fun LayoutHandwriting() {
+  val sprites = remember { CatSprites() }
+  BoxWithConstraints(
+    Modifier.fillMaxSize().wallpaper().windowInsetsPadding(WindowInsets.displayCutout).padding(16.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    val unit = minOf(maxWidth / 4, maxHeight / 6.4f, 148.dp)
+    Column(
+      Modifier.paperSheet(doubleEdge = true).padding(unit / 4),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(unit / 5),
+    ) {
+      Canvas(Modifier.size(unit * 3.5f, unit * 2.2f)) {
+        val height = unit.toPx()
+        val writing = Handwriting(height)
+        writing.draw(this, "01234", center.copy(y = height / 2), size.width, height)
+        writing.draw(this, "56789", center.copy(y = height * 1.7f), size.width, height)
+      }
+      BestScore(1234567890, size = unit / 2)
+      ScoreNumber(Int.MIN_VALUE, unit.value.sp)
+      Canvas(Modifier.size(unit * 3.5f, unit * 1.2f)) {
+        val points = Handwriting(unit.toPx() / 3, halo = true)
+        val step = size.width / 3
+        val samples = listOf(CatTier.WHITE_KITTEN to "+10", CatTier.TUXEDO to "+150", CatTier.LION to "+1000")
+        samples.forEachIndexed { index, (tier, value) ->
+          val at = center.copy(x = (index + 0.5f) * step)
+          drawCat(sprites, tier, at, step * 0.34f)
+          points.draw(this, value, at + Offset(0f, step * 0.3f), step * 0.95f, step / 3)
+        }
+      }
+    }
+  }
+}
+
+/** Five instants of each reaction, from the first touch to the return to rest. */
+@LayoutSizes
+@Composable
+internal fun LayoutPetting() {
+  val sprites = remember { CatSprites() }
+  Canvas(Modifier.fillMaxSize().wallpaper().windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)) {
+    val row = size.height / CatTier.entries.size
+    val side = minOf(size.width / 5, row * 0.91f)
+    CatTier.entries.forEachIndexed { index, tier ->
+      val y = (index + 0.58f) * row
+      repeat(5) { frame ->
+        val point = Offset(center.x + (frame - 2) * side, y)
+        val radius = side * 0.29f
+        if (frame == 4) {
+          drawCat(sprites, tier, point, radius)
+        } else {
+          val time = frame * 0.15f
+          drawPetPose(sprites, tier, point, side, radius, petPose(tier, time))
+          drawPetHeart(point + Offset(0.33f, -0.29f - time * 0.52f) * side, side * 0.13f, 1f - time)
+        }
+      }
+    }
+  }
+}
+
+@LayoutSizes
+@Composable
+internal fun LayoutLauncher() = LauncherIconPreview()
 
 /** Twice the font size of the device: the largest setting of Android 14 and newer. */
 @Composable

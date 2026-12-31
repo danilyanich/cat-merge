@@ -1,23 +1,22 @@
 package io.github.danilyanich.catmerge.ui.game
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.PathParser
+import io.github.danilyanich.catmerge.ui.art.GRAPHITE
+import io.github.danilyanich.catmerge.ui.art.PAPER
+import io.github.danilyanich.catmerge.ui.drawing.PencilSketch
+import io.github.danilyanich.catmerge.ui.drawing.Print
+import io.github.danilyanich.catmerge.ui.drawing.drawPrint
+import io.github.danilyanich.catmerge.ui.theme.OCHRE
+import io.github.danilyanich.catmerge.ui.theme.RASPBERRY
 
 /** Draws every particle on top of the stage, plus the white flash of the lion celebration. */
-internal fun DrawScope.drawEffects(effects: Particles, layout: StageLayout, textMeasurer: TextMeasurer) {
+internal fun DrawScope.drawEffects(effects: Particles, layout: StageLayout, points: Handwriting) {
   for (particle in effects.items) {
     val center = Offset(layout.toScreenX(particle.x), layout.toScreenY(particle.y))
     val size = particle.size * layout.scale
@@ -26,108 +25,101 @@ internal fun DrawScope.drawEffects(effects: Particles, layout: StageLayout, text
     val fadeOut = if (progress > 0.6f) 1f - (progress - 0.6f) / 0.4f else 1f
     val alpha = (fadeIn * fadeOut).coerceIn(0f, 1f)
     val pop = if (progress < 0.15f) 0.5f + progress / 0.15f * 0.5f else 1f
-
     when (particle.kind) {
-      Particles.Kind.Heart -> drawUnitShape(UnitHeart, center, size * pop, particle.rotation, particle.color, alpha)
-      Particles.Kind.Paw -> drawUnitShape(UnitPaw, center, size * pop, particle.rotation, particle.color, alpha)
-      Particles.Kind.Sparkle -> drawUnitShape(UnitSparkle, center, size * pop, particle.rotation, particle.color, alpha)
-      Particles.Kind.Confetti ->
-        withTransform({
-          translate(center.x, center.y)
-          rotate(particle.rotation, Offset.Zero)
-        }) {
-          drawRect(particle.color, topLeft = Offset(-size / 2, -size / 4), size = Size(size, size / 2), alpha = alpha)
-        }
-      Particles.Kind.Dust ->
-        drawCircle(particle.color, radius = size * (0.6f + 0.6f * progress), center = center, alpha = alpha * 0.8f)
+      Particles.Kind.Score ->
+        points.draw(this, particle.text ?: continue, center, size * 6f, size, alpha)
       Particles.Kind.Ring ->
-        drawCircle(
-          color = particle.color,
-          radius = size * (1f + 0.7f * progress),
-          center = center,
-          alpha = (1f - progress) * 0.75f,
-          style = Stroke(width = 0.12f * layout.scale * (1f - progress) + 1f),
-        )
-      Particles.Kind.Snooze ->
-        withTransform({
-          translate(center.x, center.y)
-          rotate(particle.rotation, Offset.Zero)
-          scale(size, size, Offset.Zero)
-        }) {
-          drawPath(UnitZ, particle.color, alpha = alpha, style = Stroke(width = 0.16f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-      Particles.Kind.Score -> {
-        val text = particle.text ?: continue
-        val result =
-          textMeasurer.measure(
-            text,
-            TextStyle(
-              fontSize = size.toSp(),
-              fontWeight = FontWeight.Black,
-              color = particle.color,
-              shadow = Shadow(Color.White, Offset.Zero, blurRadius = size * 0.2f),
-            ),
-          )
-        drawText(
-          result,
-          topLeft = center - Offset(result.size.width / 2f, result.size.height / 2f),
-          alpha = alpha,
-        )
-      }
+        drawLoop(center, size * (1f + 0.7f * progress), 0.12f * layout.scale * (1f - progress) + 1f,
+          particle.color, (1f - progress) * 0.75f)
+      Particles.Kind.Dust ->
+        dust.draw(this, center, size * 1.2f * (1f + progress), 0f, particle.color, alpha * 0.8f)
+      Particles.Kind.Snooze -> snooze.draw(this, center, size, particle.rotation, particle.color, alpha)
+      Particles.Kind.Confetti -> confetti.draw(this, center, size, particle.rotation, particle.color, alpha)
+      Particles.Kind.Sparkle -> star.draw(this, center, size * pop, particle.rotation, particle.color, alpha)
+      Particles.Kind.Heart -> heart.draw(this, center, size * pop, particle.rotation, particle.color, alpha)
+      Particles.Kind.Paw -> paw.draw(this, center, size * pop, particle.rotation, particle.color, alpha)
     }
   }
   if (effects.flash > 0f) drawRect(Color.White, alpha = effects.flash * 0.35f)
 }
 
-private fun DrawScope.drawUnitShape(shape: Path, center: Offset, size: Float, rotation: Float, color: Color, alpha: Float) {
+internal fun DrawScope.drawPetHeart(center: Offset, size: Float, alpha: Float) =
+  heart.draw(this, center, size, -10f, Color(0xFFE84269), alpha)
+
+internal fun DrawScope.drawStar(center: Offset, size: Float, alpha: Float) =
+  star.draw(this, center, size, -8f, Color(0xFFF5CA30), alpha)
+
+/** One small print per crayon in the fixed particle palette. The motion only transforms the print. */
+private class Stamp(val sketch: PencilSketch.(Int) -> Unit) {
+  private val prints = mutableMapOf<Color, Print>()
+
+  fun draw(scope: DrawScope, center: Offset, size: Float, angle: Float, color: Color, alpha: Float) {
+    val print = prints.getOrPut(color) {
+      PencilSketch(grain = 0.7f) { sketch(color.toArgb() and 0xFFFFFF) }.print(Offset.Zero, 1f)
+    }
+    scope.withTransform({
+      translate(center.x, center.y)
+      rotate(angle, Offset.Zero)
+      scale(size / 80, size / 80, Offset.Zero)
+    }) {
+      drawPrint(print, alpha = alpha * color.alpha)
+    }
+  }
+}
+
+private val heart = Stamp { pink ->
+  val shape = "M0 34 Q-41 4 -37 -17 C-34 -39 -9 -41 -1 -18 C14 -47 40 -35 37 -14 Q34 4 0 34 Z"
+  fill(pink, shape)
+  shade(RASPBERRY, shape, -36, 6f, 0.66f)
+  line(0x972446, 4f, "$shape M-38 -18 Q-43 0 -7 32")
+  line(PAPER, 4f, "M-29 -12 Q-29 -25 -19 -25", 0.82f)
+}
+
+private val paw = Stamp { pink ->
+  val pads = "M-26 24 Q-24 13 -10 3 Q7 -11 23 19 Q31 38 6 32 L-4 30 Q-28 37 -26 24 Z " +
+    "M-38 -4 q0 -20 12 -11 q13 15 -1 21 q-10 2 -11 -10 Z M-22 -23 q0 -19 13 -13 q13 18 0 25 q-10 4 -13 -12 Z " +
+    "M3 -22 q5 -21 16 -13 q8 8 -3 23 q-14 7 -13 -10 Z M23 -8 q6 -17 15 -7 q2 15 -10 21 q-10 0 -5 -14 Z"
+  fill(pink, pads)
+  shade(RASPBERRY, pads, 46, 5f, 0.55f)
+  line(0x992B52, 4f, pads)
+}
+
+private val star = Stamp { gold ->
+  val shape = "M-3 -38 L9 -13 L38 -10 L16 8 L22 37 L0 21 L-27 35 L-19 6 L-39 -14 L-11 -14 Z"
+  fill(gold, shape)
+  shade(OCHRE, shape, 38, 6f, 0.27f)
+  line(0xB9711B, 4.5f, shape)
+}
+
+private val confetti = Stamp { pigment ->
+  line(pigment, 13f, "M-35 -9 L33 -13 L-32 4 L36 3 L-26 15 L31 10")
+  line(GRAPHITE, 3f, "M-33 16 L32 11", 0.65f)
+}
+
+private val dust = Stamp { pigment ->
+  val puff = "M-30 14 Q-48 -6 -20 -10 C-28 -29 12 -39 17 -16 Q49 -12 32 14 Q17 32 -30 14 Z"
+  shade(pigment, puff, -8, 8f)
+  shade(GRAPHITE, puff, -25, 4f, 0.39f)
+  line(GRAPHITE, 4f, "M-34 7 Q-44 -9 -18 -12 Q-16 -33 10 -24", 0.54f)
+}
+
+private val snooze = Stamp { pigment ->
+  line(PAPER, 17f, "M-28 -29 L25 -31 L-25 29 L28 26")
+  line(pigment, 12f, "M-28 -29 L25 -31 L-25 29 L28 26 M20 -28 L-15 10")
+}
+
+// Two loose passes. A path lets the line get thinner even while the ring grows.
+private val loop = PathParser().parsePathString(
+  "M-26 -97 C45 -112 101 -65 100 0 Q98 88 8 100 C-56 103 -102 63 -100 -4 Q-94 -93 -14 -99 " +
+    "M-81 -57 Q-59 -98 -7 -97 M93 31 Q70 105 -23 97",
+).toPath()
+
+internal fun DrawScope.drawLoop(center: Offset, radius: Float, width: Float, color: Color, alpha: Float) {
+  val scale = radius / 100
   withTransform({
     translate(center.x, center.y)
-    rotate(rotation, Offset.Zero)
-    scale(size, size, Offset.Zero)
+    scale(scale, scale, Offset.Zero)
   }) {
-    drawPath(shape, color, alpha = alpha)
+    drawPath(loop, color, alpha = alpha, style = Stroke(width / scale))
   }
 }
-
-internal fun DrawScope.drawPetHeart(center: Offset, size: Float, alpha: Float) {
-  drawUnitShape(UnitHeart, center, size, -10f, Color(0xFFE84269), alpha)
-}
-
-// Shapes about one unit wide, centered on the origin.
-
-private val UnitHeart =
-  Path().apply {
-    moveTo(0f, 0.45f)
-    cubicTo(-0.35f, 0.2f, -0.55f, -0.05f, -0.5f, -0.25f)
-    cubicTo(-0.45f, -0.5f, -0.1f, -0.55f, 0f, -0.25f)
-    cubicTo(0.1f, -0.55f, 0.45f, -0.5f, 0.5f, -0.25f)
-    cubicTo(0.55f, -0.05f, 0.35f, 0.2f, 0f, 0.45f)
-    close()
-  }
-
-private val UnitPaw =
-  Path().apply {
-    addOval(Rect(Offset(0f, 0.15f), 0.25f))
-    addOval(Rect(Offset(-0.33f, -0.14f), 0.12f))
-    addOval(Rect(Offset(-0.12f, -0.33f), 0.12f))
-    addOval(Rect(Offset(0.12f, -0.33f), 0.12f))
-    addOval(Rect(Offset(0.33f, -0.14f), 0.12f))
-  }
-
-private val UnitSparkle =
-  Path().apply {
-    moveTo(0f, -0.5f)
-    quadraticTo(0.06f, -0.06f, 0.5f, 0f)
-    quadraticTo(0.06f, 0.06f, 0f, 0.5f)
-    quadraticTo(-0.06f, 0.06f, -0.5f, 0f)
-    quadraticTo(-0.06f, -0.06f, 0f, -0.5f)
-    close()
-  }
-
-private val UnitZ =
-  Path().apply {
-    moveTo(-0.3f, -0.35f)
-    lineTo(0.3f, -0.35f)
-    lineTo(-0.3f, 0.35f)
-    lineTo(0.3f, 0.35f)
-  }

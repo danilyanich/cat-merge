@@ -1,79 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A ginger tabby face inside the 66 dp safe zone of an adaptive icon. -->
+<!-- The ginger from StripedCats.kt in its original sheet coordinates. The launcher
+     keeps the large pencil strokes, the unequal ears and the two different green eyes. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <!-- Ears: the head covers the inner end of their outlines. -->
-    <path
-        android:fillColor="#F29A42"
-        android:pathData="M35,47 L36.5,30 Q37,26.5 40,28.5 L50,37.5 Z"
-        android:strokeColor="#A85A17"
-        android:strokeLineJoin="round"
-        android:strokeWidth="1.6" />
-    <path
-        android:fillColor="#F29A42"
-        android:pathData="M73,47 L71.5,30 Q71,26.5 68,28.5 L58,37.5 Z"
-        android:strokeColor="#A85A17"
-        android:strokeLineJoin="round"
-        android:strokeWidth="1.6" />
-    <path
-        android:fillColor="#F2A0AE"
-        android:pathData="M38.5,41 L39.5,32.5 L46,38 Z M69.5,41 L68.5,32.5 L62,38 Z" />
-
-    <!-- Head. -->
-    <path
-        android:fillColor="#F29A42"
-        android:pathData="M32,58 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0" />
-
-    <!-- Tabby stripes on the forehead and the cheeks. -->
-    <path
-        android:fillColor="#CC6A1C"
-        android:pathData="M52.4,36.3 L55.6,36.3 L54.5,44 L53.5,44 Z M46.6,37.8 L49.4,37 L49.2,43.5 L48.3,43.6 Z M61.4,37.8 L58.6,37 L58.8,43.5 L59.7,43.6 Z" />
-    <path
-        android:pathData="M32.5,58 Q36,57 39,58.5 M33,63 Q36.5,62 39.5,63.5 M75.5,58 Q72,57 69,58.5 M75,63 Q71.5,62 68.5,63.5"
-        android:strokeColor="#CC6A1C"
-        android:strokeLineCap="round"
-        android:strokeWidth="1.8" />
-
-    <!-- Light whisker pads and pink cheeks. -->
-    <path
-        android:fillColor="#FCE5C6"
-        android:pathData="M45.9,66.5 a4.6,3.6 0 1,0 9.2,0 a4.6,3.6 0 1,0 -9.2,0 M52.9,66.5 a4.6,3.6 0 1,0 9.2,0 a4.6,3.6 0 1,0 -9.2,0" />
-    <path
-        android:fillAlpha="0.5"
-        android:fillColor="#FF8FA3"
-        android:pathData="M37.5,64 a3,1.8 0 1,0 6,0 a3,1.8 0 1,0 -6,0 M64.5,64 a3,1.8 0 1,0 6,0 a3,1.8 0 1,0 -6,0" />
-
-    <!-- Head outline. -->
-    <path
-        android:pathData="M32,58 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0"
-        android:strokeColor="#A85A17"
-        android:strokeWidth="1.6" />
-
-    <!-- Big shiny eyes. -->
-    <path
-        android:fillColor="#2B2320"
-        android:pathData="M42.1,57.5 a3.4,4.4 0 1,0 6.8,0 a3.4,4.4 0 1,0 -6.8,0 M59.1,57.5 a3.4,4.4 0 1,0 6.8,0 a3.4,4.4 0 1,0 -6.8,0" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M43.1,55.8 a1.3,1.3 0 1,0 2.6,0 a1.3,1.3 0 1,0 -2.6,0 M60.1,55.8 a1.3,1.3 0 1,0 2.6,0 a1.3,1.3 0 1,0 -2.6,0 M46,59.4 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 M63,59.4 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0" />
-
-    <!-- Nose, mouth, and whiskers. -->
-    <path
-        android:fillColor="#E5808F"
-        android:pathData="M52,63.2 L56,63.2 Q54.8,65.6 54,65.8 Q53.2,65.6 52,63.2 Z" />
-    <path
-        android:pathData="M54,65.8 L54,67.4 M50.5,67.5 Q52.2,69.3 54,67.4 Q55.8,69.3 57.5,67.5"
-        android:strokeColor="#4A3530"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="1.1" />
-    <path
-        android:pathData="M43,65 L30,62.5 M43,66.8 L30,67 M43.5,68.4 L31,71 M65,65 L78,62.5 M65,66.8 L78,67 M64.5,68.4 L77,71"
-        android:strokeColor="#FFF6EA"
-        android:strokeLineCap="round"
-        android:strokeWidth="0.9" />
+    android:viewportWidth="770"
+    android:viewportHeight="770">
+    <group android:translateX="-369" android:translateY="-373">
+        <path
+            android:fillColor="#FFD093"
+            android:pathData="M606 699 L604 639 L611 624 Q627 643 666 664 Z M809 635 Q817 601 844 558 L872 663 L838 655 Z"
+            android:strokeColor="#DB6C0A"
+            android:strokeWidth="8" />
+        <path
+            android:fillColor="#C45598"
+            android:pathData="M613 651 L633 662 L614 686 Z M817 634 L844 575 L864 657 Z" />
+        <path
+            android:fillColor="#FFD18B"
+            android:pathData="M579 786 C577 698 672 598 762 605 Q814 615 870 655 Q927 701 931 785 C928 885 848 952 759 954 Q667 953 605 871 Q578 832 579 786 Z"
+            android:strokeColor="#D98324"
+            android:strokeWidth="6" />
+        <path
+            android:pathData="M592 696 L735 617 M616 712 L889 629 M572 758 L940 682 M583 767 L886 655 M561 819 L970 738 M558 838 L807 712 M565 865 L947 760 M578 851 L951 824 M620 914 L900 798 M632 924 L952 887 M686 946 L935 865 M708 949 L833 921"
+            android:strokeAlpha="0.74"
+            android:strokeColor="#EEA039"
+            android:strokeLineCap="round"
+            android:strokeWidth="11" />
+        <path
+            android:pathData="M607 671 L697 625 M596 726 L760 646 M572 779 L659 739 M571 794 L657 767 M567 831 L627 810 L562 847 L619 843 M613 901 L911 809 M654 927 L887 873 M730 951 L809 941"
+            android:strokeAlpha="0.72"
+            android:strokeColor="#FFF4DC"
+            android:strokeWidth="6" />
+        <path
+            android:fillColor="#F5C300"
+            android:pathData="M710 890 Q711 847 751 846 Q790 842 799 884 Q807 920 763 928 Q715 927 710 890"
+            android:fillAlpha="0.6" />
+        <path
+            android:fillColor="#E98819"
+            android:pathData="M698 616 L742 602 L722 702 Z M755 605 L790 611 L774 690 Z" />
+        <path
+            android:pathData="M698 618 L715 682 L704 615 L728 669 L737 606 L722 677 L731 605 M754 610 L771 666 L767 603 L775 658 L783 608 L773 683 M582 750 Q607 754 632 780 L590 759 L627 776 M579 806 L615 808 L587 816 L611 819 L583 801 M922 728 L883 765 L927 741 L887 767 L927 749 M930 763 L893 804 L929 778 L903 804 L931 788"
+            android:strokeColor="#D7670A"
+            android:strokeLineJoin="round"
+            android:strokeWidth="9" />
+        <path
+            android:fillColor="#82A23E"
+            android:pathData="M683 758 Q682 728 708 725 Q733 723 735 751 Q735 779 713 784 Q681 783 683 758 Z M775 734 Q794 710 809 724 Q826 741 812 771 Q793 796 777 777 Q768 768 775 734 Z"
+            android:strokeColor="#24212A"
+            android:strokeWidth="11" />
+        <path
+            android:pathData="M700 734 L691 766 M708 754 L713 738 L716 750 L706 756 M778 738 L776 766 L792 724 M798 735 L794 753 L803 745 L799 734 M717 884 Q720 915 742 905 Q751 902 751 882 Q752 911 769 903 Q780 899 779 882"
+            android:strokeColor="#24212A"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="9" />
+    </group>
 </vector>

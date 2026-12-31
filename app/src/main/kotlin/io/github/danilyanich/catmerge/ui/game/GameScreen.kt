@@ -2,7 +2,7 @@ package io.github.danilyanich.catmerge.ui.game
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -28,7 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
@@ -37,20 +36,19 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.danilyanich.catmerge.game.CatTier
+import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameState
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
 import io.github.danilyanich.catmerge.ui.gallery.GalleryScreen
+import io.github.danilyanich.catmerge.ui.gallery.prepareGallery
 import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
 import io.github.danilyanich.catmerge.ui.menu.MenuScreen
-import io.github.danilyanich.catmerge.ui.theme.Ink
-import io.github.danilyanich.catmerge.ui.theme.RoomWall
 import io.github.danilyanich.catmerge.ui.theme.Sizes
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -59,13 +57,22 @@ internal val LocalButtonSound = staticCompositionLocalOf<(Boolean) -> Unit> { {}
 
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
-  CompositionLocalProvider(LocalButtonSound provides viewModel::button) {
-    GameContent(viewModel)
+  GameViewport(viewModel.state.config) { layout, sizes, safe ->
+    val buttons = remember(layout) { ButtonPrints() }
+    CompositionLocalProvider(LocalButtonSound provides viewModel::button, LocalButtonPrints provides buttons) {
+      GameContent(viewModel, layout, sizes, safe)
+    }
   }
 }
 
+/** Each canvas uses a different radius. Keep its prints across visits, but never its animations. */
+internal class PlaySprites {
+  val stage = CatSprites()
+  val bubble = CatSprites()
+}
+
 @Composable
-private fun GameContent(viewModel: GameViewModel) {
+private fun GameContent(viewModel: GameViewModel, layout: StageLayout, sizes: Sizes, safe: PixelRect) {
   // Leaving the app pauses and saves the game.
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onAppHidden() }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAppVisible() }
@@ -80,13 +87,34 @@ private fun GameContent(viewModel: GameViewModel) {
     onDispose { view.keepScreenOn = false }
   }
 
+  val density = LocalDensity.current
+  val play = remember(layout) { PlaySprites() }
+  val gallery = remember(layout) { CatSprites() }
+  val hero = viewModel.collection.counts.keys.maxOrNull() ?: CatTier.GINGER_TABBY
+  val menu = remember(hero, layout) { CatSprites() }
+  LaunchedEffect(layout) {
+    if (layout.scale < 1f) return@LaunchedEffect
+    // Take the snapshot before suspending. A round can start while the worker is printing.
+    val first = listOfNotNull(viewModel.state.heldTier) + viewModel.state.cats.map { it.tier }
+    val next = viewModel.nextTier
+    val diameter = with(density) { sizes.nextBubble.roundToPx().toFloat() }
+    play.bubble.prepare(next, next.bubbleRadius(diameter))
+    for (tier in (first + CatTier.entries).distinct()) {
+      play.stage.prepare(tier, tier.radius * layout.scale)
+      if (tier in CatTier.SPAWNABLE) play.bubble.prepare(tier, tier.bubbleRadius(diameter))
+    }
+  }
   if (viewModel.screen == Screen.Gallery) {
-    GalleryScreen(viewModel.collection, viewModel::home, viewModel::pet, viewModel::poke)
+    GalleryScreen(viewModel.collection, viewModel::home, viewModel::pet, viewModel::poke, gallery)
     return
   }
   if (viewModel.screen == Screen.Menu) {
+    LaunchedEffect(layout) {
+      gallery.prepareGallery(safe.width.roundToInt(), safe.height.roundToInt(), sizes, density)
+    }
     MenuScreen(
-      tier = viewModel.collection.counts.keys.maxOrNull() ?: CatTier.GINGER_TABBY,
+      tier = hero,
+      sprites = menu,
       best = maxOf(viewModel.bestScore, viewModel.score),
       discovery = viewModel.collection.latest.takeIf { viewModel.collection.unseen },
       soundOn = viewModel.soundOn,
@@ -100,6 +128,11 @@ private fun GameContent(viewModel: GameViewModel) {
     )
     return
   }
+  if (viewModel.screen == Screen.Playing) {
+    val buttons = LocalButtonPrints.current
+    val pause = pauseSizes(layout.cardArea, viewModel.hasProgress)
+    LaunchedEffect(buttons, pause) { buttons?.preparePause(pause, density) }
+  }
   LaunchedEffect(viewModel, viewModel.screen, view) {
     while (true) {
       withFrameNanos { time ->
@@ -110,6 +143,9 @@ private fun GameContent(viewModel: GameViewModel) {
     }
   }
   GameScreenContent(
+    layout = layout,
+    sizes = sizes,
+    sprites = play,
     engine = viewModel.state,
     animations = viewModel.animations,
     frame = { viewModel.frame },
@@ -165,22 +201,14 @@ internal class GameActions(
   val onToggleMusic: () -> Unit = {},
 )
 
-/**
- * The whole game screen without state of its own, so previews can show any scene.
- *
- * @param frame read while drawing, so the stage redraws whenever it changes.
- */
+/** The menu can prepare the same size prints that the stage will use, including on a phone
+ * with a camera cutout. Previews use this layout too, with synchronous printing. */
 @Composable
-internal fun GameScreenContent(
-  engine: GameState,
-  animations: CatAnimations,
-  frame: () -> Long,
-  state: HudState,
-  actions: GameActions,
-  victoryPreview: Float = 1f,
-  cardPreview: Float = 1f,
+internal fun GameViewport(
+  config: GameConfig,
+  content: @Composable (StageLayout, Sizes, PixelRect) -> Unit,
 ) {
-  BoxWithConstraints(Modifier.fillMaxSize().background(RoomWall)) {
+  BoxWithConstraints(Modifier.fillMaxSize()) {
     val density = LocalDensity.current
     val width = constraints.maxWidth.toFloat()
     val height = constraints.maxHeight.toFloat()
@@ -188,26 +216,49 @@ internal fun GameScreenContent(
     val safe = safeArea(width, height)
     val sizes = with(density) { Sizes.of(safe.width.toDp(), safe.height.toDp()) }
     val layout =
-      remember(width, height, safe, sizes, density, engine.config) {
+      remember(width, height, safe, sizes, density, config) {
         with(density) {
           StageLayout.compute(
             width = width,
             height = height,
             safe = safe,
-            frame = WorldFrame.of(engine.config),
+            frame = WorldFrame.of(config),
             margin = sizes.margin.toPx(),
             gap = sizes.gap.toPx(),
             hudHeight = sizes.hudHeight.toPx(),
           )
         }
       }
-    val sprites = remember { CatSprites() }
-    val textMeasurer = rememberTextMeasurer()
-    val paths = remember(layout) { StagePaths(engine.config, layout) }
+    content(layout, sizes, safe)
+  }
+}
+
+/**
+ * The whole game screen without state of its own, so previews can show any scene.
+ *
+ * @param frame read while drawing, so the stage redraws whenever it changes.
+ */
+@Composable
+internal fun GameScreenContent(
+  layout: StageLayout,
+  sizes: Sizes,
+  engine: GameState,
+  animations: CatAnimations,
+  frame: () -> Long,
+  state: HudState,
+  actions: GameActions,
+  victoryPreview: Float = 1f,
+  cardPreview: Float = 1f,
+  sprites: PlaySprites = remember { PlaySprites() },
+) {
+  Box(Modifier.fillMaxSize()) {
+    val points = remember(layout) { Handwriting(layout.scale, halo = true) }
+    val config = engine.config
+    val paths = remember(layout) { StagePaths(config, layout) }
     val input = remember(layout, state.screen) { DropInput(layout.dropArea) }
 
     // The room and the box never move, so this layer does not redraw with every frame.
-    Canvas(Modifier.fillMaxSize()) { drawRoomAndBox(engine.config, layout) }
+    Box(remember(layout) { Modifier.fillMaxSize().graphicsLayer().roomAndBox(config, layout) })
 
     Canvas(
       Modifier.fillMaxSize().pointerInput(layout, state.screen) {
@@ -231,11 +282,11 @@ internal fun GameScreenContent(
       }
     ) {
       val _ = frame()
-      drawStage(engine, layout, sprites, animations, textMeasurer, paths, showGuide = !input.cancelling)
+      drawStage(engine, layout, sprites.stage, animations, points, paths, showGuide = !input.cancelling)
     }
 
     Hud(layout, sizes, state, actions) {
-      NextBubble(state.nextTier, sizes.nextBubble, engine, layout, frame)
+      NextBubble(state.nextTier, sizes.nextBubble, sprites.bubble, engine, layout, frame)
     }
 
     if (state.screen == Screen.Paused || state.screen == Screen.GameOver) {
@@ -288,7 +339,7 @@ private fun Hud(layout: StageLayout, sizes: Sizes, state: HudState, actions: Gam
     if (state.screen == Screen.GameOver) Spacer(Modifier.size(sizes.nextBubble)) else bubble()
     Spacer(Modifier.width(sizes.hudGap))
     if (state.screen == Screen.Playing) {
-      RoundIconButton(GameIcon.Pause, actions.onPause, sizes.pauseButton, Ink.copy(alpha = 0.7f), Color.White)
+      RoundIconButton(GameIcon.Pause, actions.onPause, sizes.pauseButton)
     } else {
       Spacer(Modifier.size(sizes.pauseButton))
     }
@@ -309,17 +360,27 @@ private fun safeArea(width: Float, height: Float): PixelRect {
   )
 }
 
+/** Every cat stays big enough to recognize; bigger levels still look a bit bigger. */
+private fun CatTier.bubbleRadius(diameter: Float): Float {
+  val growth = (level - 1f) / (CatTier.SPAWNABLE.size - 1)
+  return diameter * 0.27f * (0.78f + 0.22f * growth)
+}
+
 /** The bubble has a fixed place. Its canvas is not clipped, so the cat can jump out of it. */
 @Composable
-private fun NextBubble(tier: CatTier, diameter: Dp, engine: GameState, layout: StageLayout, frame: () -> Long) {
-  val sprites = remember { CatSprites() }
+private fun NextBubble(
+  tier: CatTier,
+  diameter: Dp,
+  sprites: CatSprites,
+  engine: GameState,
+  layout: StageLayout,
+  frame: () -> Long,
+) {
   var origin by remember { mutableStateOf(Offset.Zero) }
   Canvas(Modifier.size(diameter).onGloballyPositioned { origin = it.positionInRoot() }
-    .background(Color.White.copy(alpha = 0.6f), CircleShape)) {
+    .nextBubble()) {
     val _ = frame()
-    // Every cat stays big enough to recognize; bigger levels still look a bit bigger.
-    val growth = (tier.level - 1f) / (CatTier.SPAWNABLE.size - 1)
-    val radius = size.minDimension * 0.27f * (0.78f + 0.22f * growth)
+    val radius = tier.bubbleRadius(size.minDimension)
     val start = Offset(size.width / 2, size.height * 0.55f)
     if (engine.heldTier != null) {
       drawCat(sprites, tier, start, radius)

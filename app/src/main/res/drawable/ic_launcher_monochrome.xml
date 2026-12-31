@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The cat silhouette for themed icons; the launcher tints it. -->
+<!-- The launcher tints the paper cutout. The eyes and the mouth show the background. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M35,47 L36.5,30 Q37,26.5 40,28.5 L50,37.5 Z M73,47 L71.5,30 Q71,26.5 68,28.5 L58,37.5 Z M32,58 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0" />
+    android:viewportWidth="770"
+    android:viewportHeight="770">
+    <group android:translateX="-369" android:translateY="-373">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M579 786 Q578 740 606 697 L604 639 L611 624 Q627 643 656 658 Q711 602 762 605 L809 618 L844 558 L872 663 Q927 701 931 785 C928 885 848 952 759 954 Q667 953 605 871 Q578 832 579 786 Z M683 758 Q682 728 708 725 Q733 723 735 751 Q735 779 713 784 Q681 783 683 758 Z M775 734 Q794 710 809 724 Q826 741 812 771 Q793 796 777 777 Q768 768 775 734 Z M708 879 L724 879 Q729 914 744 879 L757 879 Q763 911 775 877 L790 878 Q782 933 750 908 Q718 934 708 879 Z" />
+    </group>
 </vector>

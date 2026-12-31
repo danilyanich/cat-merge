@@ -12,8 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -22,14 +20,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,24 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -67,14 +53,12 @@ import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
-import io.github.danilyanich.catmerge.ui.theme.ButtonCardboard
-import io.github.danilyanich.catmerge.ui.theme.Cardboard
+import io.github.danilyanich.catmerge.ui.drawing.paperSheet
+import io.github.danilyanich.catmerge.ui.drawing.sketch
 import io.github.danilyanich.catmerge.ui.theme.Ink
+import io.github.danilyanich.catmerge.ui.theme.SUN
 import io.github.danilyanich.catmerge.ui.theme.Sizes
 import io.github.danilyanich.catmerge.ui.theme.numberHeight
-import io.github.danilyanich.catmerge.ui.theme.RoomWall
-import io.github.danilyanich.catmerge.ui.theme.WarningRed
-import io.github.danilyanich.catmerge.ui.theme.Yarn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.PI
@@ -99,26 +83,27 @@ internal fun PauseOverlay(
   onToggleSound: () -> Unit,
   onToggleMusic: () -> Unit,
 ) {
-  val buttons = if (canRestart) 4 else 3
-  val sizes = fitCard(area) { pauseCardSize(it, buttons) }
+  val sizes = pauseSizes(area, canRestart)
   Card(sizes) {
     BestScore(bestScore, size = sizes.cardCrown)
-    RoundIconButton(GameIcon.Play, onPlay, size = sizes.primaryButton, background = Yarn, tint = Color.White)
+    RoundIconButton(GameIcon.Play, onPlay, sizes.primaryButton)
     Row(horizontalArrangement = Arrangement.spacedBy(sizes.buttonGap), verticalAlignment = Alignment.CenterVertically) {
       val small = sizes.secondaryButton
-      RoundIconButton(GameIcon.Home, onHome, small, ButtonCardboard, Color.White)
+      RoundIconButton(GameIcon.Home, onHome, small)
       if (canRestart) ConfirmRestartButton(onRestart, small)
       MusicButton(musicOn, onToggleMusic, small)
       RoundIconButton(
         icon = if (soundOn) GameIcon.SoundOn else GameIcon.SoundOff,
         onClick = onToggleSound,
         size = small,
-        background = ButtonCardboard,
-        tint = Color.White,
       )
     }
   }
 }
+
+@Composable
+internal fun pauseSizes(area: PixelRect, canRestart: Boolean) =
+  fitCard(area) { pauseCardSize(it, if (canRestart) 4 else 3) }
 
 /** The pause card with [buttons] small buttons below the play button. */
 internal fun pauseCardSize(sizes: Sizes, buttons: Int): DpSize =
@@ -161,8 +146,7 @@ internal fun fitCard(room: DpSize, card: (Sizes) -> DpSize): Sizes {
 
 @Composable
 internal fun MusicButton(on: Boolean, toggle: () -> Unit, size: Dp) {
-  RoundIconButton(if (on) GameIcon.MusicOn else GameIcon.MusicOff, toggle, size,
-    if (on) Color(0xFF9276B6) else Color(0xFF756D79), Color.White)
+  RoundIconButton(if (on) GameIcon.MusicOn else GameIcon.MusicOff, toggle, size)
 }
 
 /**
@@ -205,8 +189,8 @@ internal fun GameOverOverlay(
     Box(Modifier.size(gameOverButtonsWidth(sizes), sizes.primaryButton), contentAlignment = Alignment.Center) {
       AnimatedVisibility(visible = ready, enter = fadeIn() + scaleIn(initialScale = 0.6f)) {
         Row(horizontalArrangement = Arrangement.spacedBy(sizes.buttonGap), verticalAlignment = Alignment.CenterVertically) {
-          RoundIconButton(GameIcon.Home, onHome, sizes.secondaryButton, ButtonCardboard, Color.White)
-          RoundIconButton(GameIcon.Restart, onPlayAgain, sizes.primaryButton, Yarn, Color.White)
+          RoundIconButton(GameIcon.Home, onHome, sizes.secondaryButton)
+          RoundIconButton(GameIcon.PlayAgain, onPlayAgain, sizes.primaryButton)
         }
       }
     }
@@ -236,33 +220,10 @@ private fun VictoryPortrait(tier: CatTier, diameter: Dp, preview: Float?) {
         val angle = (index * PI / 3 + t * 0.65).toFloat()
         val position = center + Offset(cos(angle), sin(angle)) * (d * (0.36f + t * 0.23f))
         val ray = d * 0.055f * wave
-        val color = CrownGold.copy(alpha = wave)
-        drawLine(color, position - Offset(ray, 0f), position + Offset(ray, 0f), ray * 0.4f)
-        drawLine(color, position - Offset(0f, ray), position + Offset(0f, ray), ray * 0.4f)
+        drawStar(position, ray * 2f, wave)
       }
     }
   }
-}
-
-/**
- * A number on one line. It takes [size] if its space allows, and it shrinks to fit otherwise, so a long
- * number or a large system font never wraps or spills. It is never taller than one line of [size]
- * at the normal font size, so a layout can reserve [numberHeight] for it.
- */
-@Composable
-internal fun ScoreNumber(score: Int, size: TextUnit, modifier: Modifier = Modifier, best: Boolean = false) {
-  BasicText(
-    text = score.toString(),
-    modifier = modifier.heightIn(max = numberHeight(size)),
-    style = TextStyle(
-      fontWeight = if (best) FontWeight.Bold else FontWeight.Black,
-      color = if (best) Ink.copy(alpha = 0.85f) else Ink,
-      letterSpacing = 0.5.sp,
-    ),
-    maxLines = 1,
-    softWrap = false,
-    autoSize = TextAutoSize.StepBased(minFontSize = MIN_NUMBER_SIZE, maxFontSize = size, stepSize = 0.5.sp),
-  )
 }
 
 /** A crown with the best score next to it. */
@@ -278,10 +239,10 @@ internal fun BestScore(bestScore: Int, size: Dp, modifier: Modifier = Modifier, 
     }
   }
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(size * 0.2f)) {
-    GameIconView(GameIcon.Crown, CrownGold, Modifier.size(size).graphicsLayer {
+    Box(Modifier.size(size).graphicsLayer {
       scaleX = scale.value
       scaleY = scale.value
-    })
+    }.crown())
     ScoreNumber(bestScore, (size.value * 0.8f).sp, best = true)
   }
 }
@@ -295,8 +256,6 @@ internal fun RoundIconButton(
   icon: GameIcon,
   onClick: () -> Unit,
   size: Dp,
-  background: Color,
-  tint: Color,
   modifier: Modifier = Modifier,
   portrait: CatTier? = null,
 ) {
@@ -306,7 +265,7 @@ internal fun RoundIconButton(
   LaunchedEffect(interaction) {
     interaction.interactions.collectLatest { event ->
       when (event) {
-        is PressInteraction.Press -> scale.animateTo(0.88f, tween(80))
+        is PressInteraction.Press -> scale.animateTo(PRESSED_SCALE, tween(80))
         is PressInteraction.Release, is PressInteraction.Cancel -> {
           // A short tap can begin and end between two frames.
           if (event is PressInteraction.Release && scale.value > 0.94f) scale.snapTo(0.94f)
@@ -326,13 +285,10 @@ internal fun RoundIconButton(
         scaleX = scale.value
         scaleY = scale.value
       }
-      .clip(CircleShape)
-      .background(background),
+      .buttonDrawing(icon, portrait != null),
     contentAlignment = Alignment.Center,
   ) {
-    if (portrait == null) {
-      GameIconView(icon, tint, Modifier.fillMaxSize(0.62f))
-    } else {
+    if (portrait != null) {
       val sprites = remember { CatSprites() }
       Canvas(Modifier.fillMaxSize()) {
         drawCat(sprites, portrait, center, this.size.minDimension * 0.32f, face = CatFace.Happy)
@@ -370,8 +326,6 @@ private fun ConfirmRestartButton(onRestart: () -> Unit, size: Dp) {
     icon = if (armed) GameIcon.Check else GameIcon.Restart,
     onClick = { if (armed) onRestart() else armed = true },
     size = size,
-    background = if (armed) WarningRed else ButtonCardboard,
-    tint = Color.White,
     modifier = Modifier.graphicsLayer { rotationZ = angle?.value ?: 0f },
   )
 }
@@ -389,25 +343,17 @@ private fun SunBurst(modifier: Modifier) {
       }
     }
   }
-  Canvas(modifier) {
-    val rays = 12
-    val outer = size.minDimension / 2
-    rotate(turn) {
-      for (index in 0 until rays) {
-        val a = (index * 2 * PI / rays).toFloat()
-        val b = a + (PI / rays).toFloat()
-        drawPath(
-          Path().apply {
-            moveTo(center.x, center.y)
-            lineTo(center.x + cos(a) * outer, center.y + sin(a) * outer)
-            lineTo(center.x + cos(b) * outer, center.y + sin(b) * outer)
-            close()
-          },
-          CrownGold.copy(alpha = 0.35f),
-        )
-      }
+  Box(modifier.graphicsLayer { rotationZ = turn }.sketch(200f) {
+    repeat(13) { index ->
+      val a = index * 2 * PI / 13
+      fun point(angle: Double, distance: Int) =
+        "${100 + (cos(angle) * distance).toInt()} ${100 + (sin(angle) * distance).toInt()}"
+      val tip = 98 - (index * 7 % 17)
+      val ray = "M${point(a, 33)} L${point(a - 0.1, tip)} L${point(a + 0.09, tip - 4)} Z"
+      shade(SUN, ray, (a * 180 / PI).toInt(), 6f, 0.54f)
+      line(SUN, 2.8f, "M${point(a, 42)} L${point(a + 0.04, tip)}", 0.58f)
     }
-  }
+  })
 }
 
 /**
@@ -463,23 +409,20 @@ internal fun CardTransition(
 
 @Composable
 private fun Card(sizes: Sizes, content: @Composable () -> Unit) {
-  val shape = RoundedCornerShape(sizes.cardCorner)
-  Column(
-    Modifier.background(RoomWall, shape)
-      .border(sizes.cardBorder, Cardboard, shape)
-      .padding(horizontal = sizes.cardPaddingX, vertical = sizes.cardPaddingY),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(sizes.cardGap),
-  ) {
-    content()
+  Box(Modifier.paperSheet(doubleEdge = true)) {
+    Column(
+      Modifier.padding(horizontal = sizes.cardPaddingX, vertical = sizes.cardPaddingY),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(sizes.cardGap),
+    ) {
+      content()
+    }
   }
 }
 
+internal const val PRESSED_SCALE = 0.88f
 private const val PLAY_AGAIN_DELAY_MILLIS = 1200L
 private const val CONFIRM_WINDOW_MILLIS = 3000L
 
 /** The rays of a new best score reach this far, in crowns: 150 dp around the 52 dp crown of the tablet. */
 private const val SUN_BURST_SCALE = 150f / 52f
-
-/** A number never shrinks below this size; at this size even 9 digits fit on the smallest phone. */
-private val MIN_NUMBER_SIZE = 6.sp

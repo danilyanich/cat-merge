@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Keep in sync with RoomWall in ui/theme/Color.kt. -->
-    <color name="room_wall">#FFFCEBD5</color>
+    <color name="room_wall">#FFFFF5E4</color>
 </resources>
