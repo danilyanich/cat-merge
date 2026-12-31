@@ -91,6 +91,19 @@
   .hash { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
   .badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; }
   .subject { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .compare .colhead { width: 112px; min-width: 100%; }
+  .compare .colhead .subject, .compare .colhead .sub { display: none; }
+  .compare .colhead .name { font-family: inherit; }
+  .compare .shot { margin: auto; }
+  @media (max-width: 680px) {
+    .views { flex-wrap: wrap; }
+    .views .tab { padding-inline: 8px; }
+    .controls { margin-left: 0; }
+    .menu { position: fixed; top: auto; right: 5vw; margin-top: 6px; }
+    .compare .rowhead { width: 98px; padding-left: 8px; overflow-wrap: anywhere; }
+    .compare .colhead { font-size: 12px; }
+    .compare .badge { display: block; width: fit-content; margin-left: 0; }
+  }
   .shot {
     display: block;
     border-radius: 6px;
@@ -170,11 +183,12 @@
   // This page lives in scripts/; the renders and their index live in captures/layouts/.
   const ROOT = '../captures/layouts/';
 
-  // Each view has one tab per item of its own dimension, and a grid of the two other dimensions.
+  // The comparison has the same size tabs as the size view, with a pair of revisions side by side.
   const VIEWS = {
     revision: { label: 'By revision', rows: 'scene', cols: 'size' },
     scene: { label: 'By screen', rows: 'revision', cols: 'size' },
     size: { label: 'By size', rows: 'revision', cols: 'scene' },
+    compare: { label: 'Compare', pages: 'size', rows: 'scene', cols: 'revision' },
   };
   const NOUNS = { revision: 'revision', scene: 'screen', size: 'size' };
   const ORIENTATIONS = ['all', 'portrait', 'landscape'];
@@ -246,26 +260,26 @@
   }
 
   function update(resetScroll) {
-    const page = selected(state.view);
-    if (page) state.pages[state.view] = DIMENSIONS[state.view].key(page);
+    const dimension = VIEWS[state.view].pages || state.view;
+    const items = DIMENSIONS[dimension].items();
+    const pair = state.view === 'compare' ? DIMENSIONS.revision.items().slice(0, 2).reverse() : null;
+    const pages = pair ? items.filter((size) => pair.length === 2 &&
+      pair.every((revision) => revision.sizes.some((s) => s.id === size.id))) : items;
+    const page = pages.find((item) => DIMENSIONS[dimension].key(item) === state.pages[dimension]) || pages[0];
+    if (page) state.pages[dimension] = DIMENSIONS[dimension].key(page);
     writeHash();
-    renderHeader(page, resetScroll);
-    renderGrid(page);
+    renderHeader(dimension, pages, page, resetScroll);
+    renderGrid(dimension, page, pair);
     if (resetScroll) main.scrollTo(0, 0);
   }
 
-  function selected(dimension) {
-    const items = DIMENSIONS[dimension].items();
-    return items.find((item) => DIMENSIONS[dimension].key(item) === state.pages[dimension]) || items[0];
-  }
-
-  function renderHeader(page, resetScroll) {
+  function renderHeader(key, pages, page, resetScroll) {
     byId('views').replaceChildren(...Object.keys(VIEWS).map((view) =>
       tab(VIEWS[view].label, view === state.view, null, () => { state.view = view; update(true); })));
-    const dimension = DIMENSIONS[state.view];
-    byId('pages').replaceChildren(...dimension.items().map((item) =>
+    const dimension = DIMENSIONS[key];
+    byId('pages').replaceChildren(...pages.map((item) =>
       tab(dimension.tab(item), item === page, dimension.title(item), () => {
-        state.pages[state.view] = dimension.key(item);
+        state.pages[key] = dimension.key(item);
         update(true);
       })));
     const current = byId('pages').querySelector('[aria-selected="true"]');
@@ -274,8 +288,8 @@
     byId('scale').value = state.scale;
     byId('zoom').value = state.zoom;
     byId('zoom-value').textContent = state.scale === 'fit' ? boxSize() + ' px' : state.zoom + ' %';
-    byId('summary').textContent = revisions.length + (revisions.length === 1 ? ' revision' : ' revisions') +
-      ', indexed ' + formatDate(data.generated);
+    byId('summary').textContent = state.view === 'compare' ? 'The two newest visible revisions' :
+      revisions.length + (revisions.length === 1 ? ' revision' : ' revisions') + ', indexed ' + formatDate(data.generated);
     renderRevisionMenu();
   }
 
@@ -301,24 +315,34 @@
     byId('revisions-menu').replaceChildren(el('div', { class: 'actions' }, all, newest), ...choices);
   }
 
-  function renderGrid(page) {
+  function renderGrid(dimension, page, pair) {
     if (open) closeViewer();
     matrix = [];
     const view = VIEWS[state.view];
-    const rows = page ? DIMENSIONS[view.rows].items() : [];
-    const cols = page ? DIMENSIONS[view.cols].items() : [];
+    let rows = page ? DIMENSIONS[view.rows].items() : [];
+    const cols = pair || (page ? DIMENSIONS[view.cols].items() : []);
+    if (pair) rows = rows.filter((scene) => pair.every((revision) => shots.has(revision.key + '|' + scene + '|' + page.id)));
     if (rows.length === 0 || cols.length === 0) {
-      main.replaceChildren(el('p', { class: 'empty' }, 'Nothing to show. Choose a revision or another orientation.'));
+      main.replaceChildren(el('p', { class: 'empty' }, pair ?
+        'Choose two revisions that share a screen and size in this orientation.' :
+        'Nothing to show. Choose a revision or another orientation.'));
       return;
     }
-    const grid = el('div', { class: 'grid' });
+    const grid = el('div', { class: pair ? 'grid compare' : 'grid' });
     grid.style.gridTemplateColumns = 'auto repeat(' + cols.length + ', max-content)';
     grid.append(el('div', { class: 'cell corner' }));
-    for (const col of cols) grid.append(headCell('colhead', view.cols, col));
+    cols.forEach((col, c) => {
+      const cell = headCell('colhead', view.cols, col);
+      if (pair) {
+        cell.prepend(el('div', { class: 'name' }, comparisonLabel(c)));
+        cell.title = col.subject;
+      }
+      grid.append(cell);
+    });
     rows.forEach((row, r) => {
       grid.append(headCell('rowhead', view.rows, row));
       matrix.push(cols.map((col, c) => {
-        const at = { [state.view]: page, [view.rows]: row, [view.cols]: col };
+        const at = { [dimension]: page, [view.rows]: row, [view.cols]: col };
         const shot = shots.get(at.revision.key + '|' + at.scene + '|' + at.size.id) || null;
         grid.append(shotCell(shot, at.size, r, c));
         return shot && { shot: shot, size: at.size };
@@ -388,6 +412,10 @@
     showShot();
   }
 
+  function comparisonLabel(column) {
+    return column === 0 ? 'Before' : 'After';
+  }
+
   function closeViewer() {
     byId('viewer').hidden = true;
     open = null;
@@ -420,7 +448,8 @@
     // Zoomed, one pixel of the picture covers one pixel of the screen.
     image.style.width = fit ? '' : shot.pixels[0] / (window.devicePixelRatio || 1) + 'px';
     byId('viewer-stage').classList.toggle('fit', fit);
-    byId('viewer-title').textContent = human(shot.scene) + ' · ' + size.label + ' · ' + size.width + ' × ' + size.height +
+    const side = state.view === 'compare' ? comparisonLabel(open.c) + ' · ' : '';
+    byId('viewer-title').textContent = side + human(shot.scene) + ' · ' + size.label + ' · ' + size.width + ' × ' + size.height +
       ' dp · ' + shot.pixels[0] + ' × ' + shot.pixels[1] + ' px';
     byId('viewer-revision').textContent = revision.short + (revision.dirty ? ' (uncommitted)' : '') + ' · ' +
       revision.subject + ' · ' + revisionDate(revision);
