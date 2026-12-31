@@ -1,5 +1,10 @@
 # Credits
 
+## Cat drawings
+
+The child who plays Cat Merge drew all 11 cats on paper. The [drawing plan](docs/PLAN-DRAWINGS.md)
+shows where each cat appears on the four sheets.
+
 ## Sounds
 
 The game synthesizes the pops, plips, thumps, and chimes itself (see `audio/SoundSynth.kt`).

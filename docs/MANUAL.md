@@ -34,17 +34,20 @@ stays too high for the whole warning, the game ends.
 
 | Level | Cat | Code name | Radius (units) | Points for a merge into it | Base share in the dropper |
 |---|---|---|---|---|---|
-| 1 | Black kitten | `BLACK_KITTEN` | 0.42 | – | 30 % |
-| 2 | White kitten | `WHITE_KITTEN` | 0.52 | 10 | 25 % |
-| 3 | Gray tabby | `GRAY_TABBY` | 0.64 | 30 | 20 % |
+| 1 | Yellow kitten | `BLACK_KITTEN` | 0.42 | – | 30 % |
+| 2 | Pink and white kitten | `WHITE_KITTEN` | 0.52 | 10 | 25 % |
+| 3 | Lavender kitten | `GRAY_TABBY` | 0.64 | 30 | 20 % |
 | 4 | Ginger tabby | `GINGER_TABBY` | 0.78 | 60 | 15 % |
-| 5 | Siamese | `SIAMESE` | 0.94 | 100 | 10 % |
-| 6 | Tuxedo | `TUXEDO` | 1.12 | 150 | – |
+| 5 | Golden cat with blue triangles | `SIAMESE` | 0.94 | 100 | 10 % |
+| 6 | Blue cat | `TUXEDO` | 1.12 | 150 | – |
 | 7 | Calico | `CALICO` | 1.33 | 210 | – |
-| 8 | Sphynx | `SPHYNX` | 1.57 | 280 | – |
-| 9 | Persian | `PERSIAN` | 1.84 | 360 | – |
+| 8 | Red cat with a yellow curl | `SPHYNX` | 1.57 | 280 | – |
+| 9 | Yellow cat with red swirls | `PERSIAN` | 1.84 | 360 | – |
 | 10 | Tiger | `TIGER` | 2.14 | 450 | – |
 | 11 | Lion | `LION` | 2.48 | 550 | – |
+
+The code names date from the first artwork. Saved rounds and gallery counts use these names as
+keys. The [drawing plan](PLAN-DRAWINGS.md) identifies each picture on the original sheets.
 
 Two lions do not make a bigger cat. Instead, they leave the box together, and the player gets
 1000 points.
@@ -93,7 +96,8 @@ The Kotlin sources live under
 | [`ui/game/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/) | `GameScreen`, `GameScreenPreviews`, `DropInput`, `GameViewModel`, `StageLayout`, `StageRenderer`, `RoomRenderer`, `CatAnimations`, `CatMood`, `IdleMotion`, `MergeChain`, `Particles`, `EffectsRenderer`, `TouchFeedback`, `Overlays`, `GameIcons` | The game screen and feedback | Yes |
 | [`ui/menu/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/menu/) | `MenuScreen`, `MenuLayout` | The menu and the cushion | Yes |
 | [`ui/gallery/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/gallery/) | `GalleryScreen`, `GalleryLayout`, `CatPortrait`, `Petting` | The collection and interactive portraits | Yes |
-| [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatLook`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings | Compose graphics only |
+| [`ui/drawing/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/) | `PencilSketch` | Vector strokes, shading, paper grain, and transparent layers | Yes |
+| [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatDrawing`, `PencilCats`, `StripedCats`, `LinkedCats`, `CrayonCats`, `Lion`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings, expressions, and previews | Yes |
 | [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color`, `Sizes` | Colors and sizes | Yes |
 | [`ui/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/) | `LayoutPreviews` | Every screen at every size, for the layout renders | Compose previews only |
 | [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundDirector`, `Voices`, `SoundPlayer`, `SoundCache`, `SoundSynth`, `MusicSynth`, `MusicPlayer` | Sound | `SoundPlayer` and `MusicPlayer` |
@@ -293,8 +297,8 @@ Code: [GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/g
 [StageRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt),
 [Cat.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/Cat.kt)
 
-Every cat goes through `drawCat`: a cached bitmap of the body, plus a face that is drawn fresh each
-frame. `catFace` picks the face. A cat that comes from a merge pops in with `popScale`. A landed cat
+Every cat goes through `drawCat`. It places the cached ears, body, eyes, and mouth.
+`catFace` picks the face. A cat that comes from a merge pops in with `popScale`. A landed cat
 squashes with `squashX` and `squashY`.
 
 Code: [CatSprites.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt),
@@ -353,8 +357,8 @@ share only the target mix: the shares of the five spawnable cats for the next pi
 
 - The aid starts from `spawnWeights`. A cat that would first touch an equal cat somewhere along the
   box gets its weight multiplied by 1 + 3 × aid. While the highest settled cat rises from half the
-  yarn height to the yarn, the bigger cats lose up to 80 % × aid of their weight: the Siamese loses
-  the most, and the black kitten nothing. The weights are then scaled to a sum of 1.
+  yarn height to the yarn, the bigger cats lose up to 80 % × aid of their weight. The golden cat loses
+  the most. The yellow kitten loses nothing. The weights are then scaled to a sum of 1.
 - The rising chance picks with weight = target^(1 + fairness) × (drops since that cat came)^fairness.
   This rule needs no tuning: with a fixed target, the shares stay within 0.5 points of the target.
   With fairness 1, only about 8 % of the drops repeat the cat before, against 22.5 % with
@@ -483,30 +487,44 @@ The screen has four layers, from back to front:
 
 ### The cats
 
-Each tier shares its look and face geometry. Each sprite cache reuses a scratch path for faces.
-`StagePaths` keeps the yarn and guide effects for one layout.
+The child drew the 11 cats on four sheets of paper. The app builds each picture from Kotlin
+paths. Only the local comparison uses photographs. The [drawing plan](PLAN-DRAWINGS.md) lists
+the sheets and the level order.
 
-Every cat is drawn in code. The project has no image files for the cats.
+| File | Drawings |
+|---|---|
+| [PencilCats.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/PencilCats.kt) | The yellow, pink, and lavender kittens and the calico |
+| [StripedCats.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/StripedCats.kt) | The ginger tabby and the tiger |
+| [LinkedCats.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/LinkedCats.kt) | The golden cat and the cat with red swirls. Each keeps one end of the red line that joins them on paper. |
+| [CrayonCats.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CrayonCats.kt) | The blue and red cats |
+| [Lion.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/Lion.kt) | The lion and its mane |
 
-- `CatLook`
-  ([CatLook.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatLook.kt))
-  describes one level: the fur, the outline, the ears, the pattern, the eyes, the nose, and the
-  whiskers.
-- `CatTier.look`
-  ([CatLook.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatLook.kt))
-  gives every level its look.
-- `drawCatBody`
-  ([CatPainter.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatPainter.kt))
-  draws the mane, the ears in their resting position, the patterned fur, the light, the outline,
-  the cheeks, the whiskers, and the nose.
-- `drawCatFace`
-  ([CatPainter.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatPainter.kt))
-  draws the eyes, the brows, and the mouth for one of eight faces. The pupils can move independently
-  of the head.
-- `CatSprites`
-  ([CatSprites.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt))
-  draws each body once per size into a bitmap. For a twitch, `Twitch` rotates each ear separately
-  and draws the cached body inside the head outline. The fur and its pattern stay in the cache.
+[PencilSketch.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/PencilSketch.kt)
+works with any drawing. `fill` colors a shape. `line` draws a pencil mark with a broken edge.
+`shade` fills a region with overlapping strokes at a chosen angle. Each command takes an RGB
+color, an SVG path, and an optional pressure. `print` adds repeatable paper grain and returns
+a cropped transparent bitmap with its offset from an anchor.
+
+[CatDrawing.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatDrawing.kt)
+maps each `CatTier` to a drawing. The paths, ear pivots, eyes, and mouth use the coordinates
+of the same sheet. The renderer aligns the center and radius of the drawing with the physics
+circle. Loose marks can extend outside the circle. The art study shows their full length.
+During play the longest marks stop closer to the body.
+
+[CatPainter.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatPainter.kt)
+uses the original eyes and mouth for the resting face. Each expression uses the position and
+size of those features. For example, the golden cat opens its mouth by stretching the nested
+blue triangles together.
+
+[CatSprites.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt)
+keeps one size per level in each cache. The stage and the next bubble have separate caches.
+Each ear turns about its own root. The cache adds the small eye and mouth layers when a face
+first appears. The grain moves with each layer. Locked portraits tint the same drawing.
+
+[StageRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt)
+draws the ears, mane, and loose strokes of the whole pile first. It then draws the bodies
+and faces. A long ear can pass behind another cat without covering its eyes. The box hides
+marks behind its floor and sides. Above the rim, the full width of the stage is visible.
 
 ### The faces
 
@@ -550,7 +568,7 @@ can startle a neighbor if the gap between the two circles is less than 0.75 unit
   ([StageRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt)).
 - **Resting cats:** after 0.35 seconds at rest, an awake cat with an idle or blinking face can
   glance at the moving dropper, twitch either ear, yawn, sneeze, or stretch. `IdleMotion` offsets
-  these actions by cat id and accounts for the head angle when aiming the pupils
+  these actions by cat id and accounts for the head angle when aiming the eyes
   ([IdleMotion.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/IdleMotion.kt)).
 - **Smoothness:** each cat is drawn between its last two physics positions (`drawX`, `drawY`,
   `drawAngle`,
@@ -590,7 +608,7 @@ The game has two kinds of sound effects:
 | Sound | Shape | Plays when |
 |---|---|---|
 | Button | A quiet 75 ms tone, lower for Home, Back, and Pause | A picture button accepts a tap |
-| Purr | A soft rumble with a 25 Hz pulse and filtered air bursts | A stroke on any cat except the Siamese, or a tap on the Persian |
+| Purr | A soft rumble with a 25 Hz pulse and filtered air bursts | A stroke on any cat except the golden cat, or a tap on the cat with red swirls |
 | Drop | A "plip" that falls from 900 to 450 Hz in 0.08 s | A cat is dropped |
 | Land | A low thump from 150 to 70 Hz with a puff of noise and a short 1.1 kHz knock | A dropped cat first lands |
 | Pop | A bubble pop that rises from 380 to 1100 Hz | Any merge |
@@ -672,9 +690,9 @@ controls navigation:
   latest unseen cat for 1.5 seconds on each menu visit. A pink dot stays until the gallery opens.
   The number under each unlocked cat counts pairs of that tier that merged. Back returns home.
 - **Petting.** A tap or stroke on the menu cat or an unlocked portrait starts a breed-specific
-  reaction. The black kitten hops twice, the white kitten leans with closed eyes, the gray tabby
-  wobbles, and the ginger tabby bounces. The Siamese tilts its head and meows. The tuxedo bows,
-  the calico wiggles, and the sphynx moves its ears. The Persian squints and purrs. The tiger
+  reaction. The yellow kitten hops twice. The pink kitten leans with closed eyes. The lavender
+  kitten wobbles. The ginger tabby bounces. The golden cat tilts its head and meows. The blue cat
+  bows. The calico wiggles. The red cat moves its ears. The cat with red swirls squints and purrs. The tiger
   makes a heavy bounce, and the lion lifts its head. Strokes also release hearts and make the cat
   lean towards the finger. The speaker switch mutes petting and discoveries
   ([Petting.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/gallery/Petting.kt)).
@@ -799,9 +817,9 @@ with rounded numbers:
 | Android Gradle Plugin | 9.5.3 | Builds the APK, with Kotlin support built in |
 | Kotlin | 2.5.0 | The language; it comes with the Compose compiler plugin |
 | Android CLI (`android`) | 1.1 | Installs SDK packages, renders previews, analyzes APKs |
-| Python 3 | 3.7 or newer | Runs the scripts in [`scripts/`](../scripts/): the link check and the layout renders; the build does not need it |
+| Python 3 | 3.7 or newer | Runs the link check, the art showcase, and the layout renders in [`scripts/`](../scripts/) |
 | Android SDK | platform 37.2, build-tools 36.0.0, platform-tools | Compiles the app; its `adb` tool talks to the tablet |
-| ffmpeg | 9.1 | Only needed to process the meow recordings again; the build does not need it |
+| ffmpeg | 9.1 | Compares the artwork with local reference photos and processes the meow recordings |
 | GitHub CLI (`gh`) | 2.107 | Only needed to publish a release on GitHub; the build does not need it |
 
 The versions live in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
@@ -951,7 +969,24 @@ The release must be neither a draft nor a pre-release. Komi Store lists only pub
 and Obtainium skips pre-releases by default. `--verify-tag` stops the command if the tag is not on
 GitHub yet.
 
-**Render the previews to PNG files:**
+**Review the drawings and animations:**
+
+```sh
+python3 scripts/render-art.py
+open build/previews/index.html
+```
+
+Tap a portrait to see its reaction. The triangle plays all 11 reactions together.
+The [script](../scripts/render-art.py) renders the lineup at game proportions, an equal-size
+grid, all 88 expressions, and a study with full-length strokes. The motion sheet has 16 frames
+at 40 ms per frame and a resting pose for each cat. It uses the same poses as the menu and gallery.
+
+If `docs/drawings/` contains all four local `20261231_<time>~2.jpg` sheets from the
+[drawing plan](PLAN-DRAWINGS.md), then the script also uses ffmpeg to make `cat-comparison.png`.
+Each row shows the original on the left and the study on the right. The showcase lives in
+`build/previews/`. The layout viewer has its own renders and index.
+
+**Render individual previews to PNG files:**
 
 ```sh
 android preview list :app
@@ -967,6 +1002,9 @@ android preview render --fqn=io.github.danilyanich.catmerge.ui.art.CatGalleryKt.
 | `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.GameOverPreview` | The game-over card with a new best score |
 | `io.github.danilyanich.catmerge.ui.game.GameScreenPreviewsKt.GameScreenWarningPreview` | The warning and a merge burst |
 | `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatGalleryPreview` | Every cat with every face |
+| `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatGridPreview` | Equal-size portraits |
+| `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatStudyPreview` | The full strokes from the sheets |
+| `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatMotionPreview` | The frames of each petting reaction |
 | `io.github.danilyanich.catmerge.ui.art.CatGalleryKt.CatLineupPreview` | Every cat at its true relative size |
 | `io.github.danilyanich.catmerge.ui.art.LauncherIconPreviewKt.LauncherIconPreview` | The launcher icon under round and square masks |
 | `io.github.danilyanich.catmerge.ui.LayoutPreviewsKt.LayoutMenu` and the other `Layout` functions | Every screen at every size (see the next task) |
@@ -1112,8 +1150,8 @@ alone, the game default, a strong aid of 100 %, and a stress test with an aid of
 plays 400 rounds per setting, and 100 in the stress test. For every bot, the report shows two tables:
 
 - the round length with a paired difference against the dropper before the two layers, the longest
-  round, the endless rounds, and the shares of rounds with a Persian, a tiger, or a lion;
-- the repeats, the runs of big cats, the gaps without a black kitten, and the mix of the cats.
+  round, the endless rounds, and the shares of rounds with the cat with red swirls, a tiger, or a lion;
+- the repeats, the runs of big cats, the gaps without a yellow kitten, and the mix of the cats.
 
 The report fails if a round of a real setting reaches 1000 drops. Each report sends all of its
 rounds to one pool with a thread per processor core, and the bots with the longest rounds start
@@ -1132,7 +1170,7 @@ first. The dropper report with 400 rounds takes about 20 minutes on the Mac.
 | More slippery cats | Lower `friction` (now 0.4) | [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
 | Different cat sizes | The radii | [CatTier.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/CatTier.kt) |
 | Different points | The formula, and the lion bonus | [CatTier.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/CatTier.kt), [GameConfig.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/GameConfig.kt) |
-| Different colors or patterns | The looks | [CatLook.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatLook.kt) |
+| Different colors or patterns | The drawing for that level | [The cats](#the-cats) |
 | Different face timings | `HAPPY_SECONDS`, `SLEEP_AFTER_SECONDS` | [CatMood.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/CatMood.kt) |
 | Different volumes or pitches | The calls in `onEvent` | [SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt) |
 | Different synthesized sounds | `SoundSynth.render`, then reinstall | [SoundSynth.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundSynth.kt), [SoundCache.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundCache.kt) |
@@ -1207,7 +1245,7 @@ version 1, and each version loads only its own saves.
 | Accumulator | Real time that is waiting to be used by the next step |
 | Interpolation | Drawing a cat between its last two step positions |
 | Event | A record of something that happened, for example `Merged` |
-| Sprite | A cached bitmap of a cat's body |
+| Sprite | The cached layers of one drawing at one size |
 | HUD | The top bar: the score, the best score, the next cat, and the pause button |
 | Scrim | The dark layer behind a card; it blocks every touch |
 | Seed | The starting value for the random numbers |

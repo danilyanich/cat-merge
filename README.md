@@ -3,6 +3,9 @@
 A drop-and-merge game with cats, made for one kid's Android tablet.
 The player drops a cat into a box. When two equal cats touch, they merge into the next bigger cat.
 
+The child drew all 11 cats. The game redraws each cat in Kotlin, down to the
+uneven ears, pencil strokes, and gaps in the crayon. Each cat has eight expressions.
+
 This is a family project: no ads, no network access, no analytics, and no permissions.
 
 | The game | The menu | The gallery |
@@ -47,7 +50,8 @@ C9:C5:BD:97:F9:3C:35:ED:F7:B4:D3:12:F9:96:3D:5D:A2:50:A3:FB:7C:94:9C:6B:F4:05:D2
 | Android SDK packages | `android sdk install platform-tools platforms/android-37.2 build-tools/36.0.0` |
 | GitHub CLI (only for releases) | `brew install gh`, then `gh auth login` |
 
-Only the preparation of new meow recordings requires ffmpeg. See [Credits](CREDITS.md).
+The photo comparison and the preparation of new meow recordings use ffmpeg.
+See [Credits](CREDITS.md) for the recordings.
 
 Environment, for example in `~/.zshrc` (`android info sdk` prints the SDK folder):
 
@@ -69,6 +73,7 @@ The Gradle wrapper downloads Gradle itself, so a separate Gradle install is not 
 | Release build | `./gradlew assembleRelease` |
 | List the Compose previews | `android preview list :app` |
 | Render a preview to PNG | `android preview render --fqn=<preview name> --output=<folder> :app` |
+| See the 11 drawings, expressions, and animations | `python3 scripts/render-art.py`, then open `build/previews/index.html` |
 | Render every screen at every size | `python3 scripts/render-layouts.py`, then open `scripts/layouts.html` |
 
 ## Install on the tablet
@@ -119,7 +124,8 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/` | Game screen, layout, effects, overlays, and the view model |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/menu/` | The menu, its layout, and the cushion animation |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/gallery/` | The collection grid, portraits, and petting reactions |
-| `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/` | The code-drawn cats and their sprite cache |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/` | Reusable pencil, graphite, and crayon strokes |
+| `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/` | The 11 vector drawings, their expressions, and the sprite cache |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/audio/` | Synthesized effects and music, breed voices, and Android playback |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/data/` | Best score, sound settings, collection, and the saved game |
 | `app/src/main/res/raw/` | Six meow recordings (sources in `CREDITS.md`) |
@@ -127,8 +133,9 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
 | `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
 | [`docs/PLAN-1.3.md`](docs/PLAN-1.3.md) | The plan for cat behavior, feedback, and verification in version 1.3 |
+| [`docs/PLAN-DRAWINGS.md`](docs/PLAN-DRAWINGS.md) | The drawing order and the location of each cat on the four sheets |
 | `docs/screenshots/` | The screenshots in this README: the tablet renders of `scripts/render-layouts.py`, 600 pixels wide |
-| `scripts/` | The link check of the docs, and the layout renders with their rule checks and their viewer |
+| `scripts/` | The documentation link check, the art showcase, and the layout renders with their rule checks and viewer |
 | `captures/layouts/` | The layout renders of every commit; Git ignores this folder |
 
 ## Technical notes
