@@ -12,8 +12,10 @@ import io.github.danilyanich.catmerge.ui.art.PAPER
 import io.github.danilyanich.catmerge.ui.drawing.PencilSketch
 import io.github.danilyanich.catmerge.ui.drawing.Print
 import io.github.danilyanich.catmerge.ui.drawing.drawPrint
+import io.github.danilyanich.catmerge.ui.drawing.printDispatcher
 import io.github.danilyanich.catmerge.ui.theme.OCHRE
 import io.github.danilyanich.catmerge.ui.theme.RASPBERRY
+import kotlinx.coroutines.withContext
 
 /** Draws every particle on top of the stage, plus the white flash of the lion celebration. */
 internal fun DrawScope.drawEffects(effects: Particles, layout: StageLayout, points: Handwriting) {
@@ -43,26 +45,59 @@ internal fun DrawScope.drawEffects(effects: Particles, layout: StageLayout, poin
   if (effects.flash > 0f) drawRect(Color.White, alpha = effects.flash * 0.35f)
 }
 
+private val petPink = Color(0xFFE84269)
+private val victoryGold = Color(0xFFF5CA30)
+
 internal fun DrawScope.drawPetHeart(center: Offset, size: Float, alpha: Float) =
-  heart.draw(this, center, size, -10f, Color(0xFFE84269), alpha)
+  heart.draw(this, center, size, -10f, petPink, alpha)
 
 internal fun DrawScope.drawStar(center: Offset, size: Float, alpha: Float) =
-  star.draw(this, center, size, -8f, Color(0xFFF5CA30), alpha)
+  star.draw(this, center, size, -8f, victoryGold, alpha)
+
+/** Order the prints by first use: a stroke, discovery, landing, merge and celebration. */
+private inline fun forEachCrayon(prepare: (Stamp, Color) -> Unit) {
+  prepare(heart, petPink)
+  prepare(star, Particles.SparkleYellow)
+  prepare(star, Color.White)
+  prepare(dust, Particles.DustColor)
+  prepare(heart, Particles.HeartPink)
+  prepare(heart, Particles.HeartLight)
+  prepare(paw, Particles.PawPink)
+  prepare(snooze, Particles.SnoozeInk)
+  prepare(star, victoryGold)
+  for (color in Particles.ConfettiColors) prepare(confetti, color)
+}
+
+internal suspend fun prepareEffects() = forEachCrayon { stamp, color -> stamp.prepare(color) }
+internal fun printPreviewEffects() = forEachCrayon { stamp, color -> stamp.preview(color) }
 
 /** One small print per crayon in the fixed particle palette. The motion only transforms the print. */
-private class Stamp(val sketch: PencilSketch.(Int) -> Unit) {
+private class Stamp(private val sketch: PencilSketch.(Int) -> Unit) {
   private val prints = mutableMapOf<Color, Print>()
+  private val outlines = mutableMapOf<Color, Print>()
+
+  private fun outline(color: Color) = PencilSketch(grain = 0.7f) { sketch(color.toArgb() and 0xFFFFFF) }
+  private fun print(color: Color) = outline(color).print(Offset.Zero, 1f)
+
+  suspend fun prepare(color: Color) {
+    if (color in prints) return
+    prints[color] = withContext(printDispatcher) { print(color) }
+    outlines.remove(color)
+  }
+
+  fun preview(color: Color) {
+    prints.getOrPut(color) { print(color) }
+  }
 
   fun draw(scope: DrawScope, center: Offset, size: Float, angle: Float, color: Color, alpha: Float) {
-    val print = prints.getOrPut(color) {
-      PencilSketch(grain = 0.7f) { sketch(color.toArgb() and 0xFFFFFF) }.print(Offset.Zero, 1f)
-    }
+    val print = prints[color] ?: outlines.getOrPut(color) { outline(color).printBase(1f) }
+    val opacity = alpha * color.alpha
     scope.withTransform({
       translate(center.x, center.y)
       rotate(angle, Offset.Zero)
       scale(size / 80, size / 80, Offset.Zero)
     }) {
-      drawPrint(print, alpha = alpha * color.alpha)
+      drawPrint(print, alpha = opacity)
     }
   }
 }

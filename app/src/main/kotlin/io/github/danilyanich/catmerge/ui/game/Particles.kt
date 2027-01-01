@@ -236,7 +236,7 @@ internal class Particles(seed: Long = 1L) {
         vx = 0.35f,
         vy = 0.7f,
         size = 0.28f + radius * 0.06f,
-        color = Ink.copy(alpha = 0.6f),
+        color = SnoozeInk,
         life = 1.8f,
         rotation = -12f,
       )
@@ -252,18 +252,19 @@ internal class Particles(seed: Long = 1L) {
       else -> if (random.nextBoolean()) SparkleYellow else Color.White
     }
 
-  private companion object {
-    const val MAX_PARTICLES = 400
-    const val FLASH_FADE_PER_SECOND = 2.5f
+  companion object {
+    private const val MAX_PARTICLES = 400
+    private const val FLASH_FADE_PER_SECOND = 2.5f
 
-    const val DUST_MIN_SPEED = 6f
+    private const val DUST_MIN_SPEED = 6f
 
-    val BurstKinds = listOf(Kind.Heart, Kind.Sparkle, Kind.Paw, Kind.Heart, Kind.Sparkle)
+    private val BurstKinds = listOf(Kind.Heart, Kind.Sparkle, Kind.Paw, Kind.Heart, Kind.Sparkle)
     val HeartPink = Color(0xFFFF6F91)
     val HeartLight = Color(0xFFFFA5BE)
     val PawPink = Color(0xFFF59AAE)
     val SparkleYellow = Color(0xFFFFE066)
     val DustColor = Color(0xFFE9D3AE)
+    val SnoozeInk = Ink.copy(alpha = 0.6f)
     val ConfettiColors =
       listOf(
         Color(0xFFFF6F91),

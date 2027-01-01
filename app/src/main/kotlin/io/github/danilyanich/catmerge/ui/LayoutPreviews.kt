@@ -45,6 +45,7 @@ import io.github.danilyanich.catmerge.ui.game.drawPetHeart
 import io.github.danilyanich.catmerge.ui.game.previewEngine
 import io.github.danilyanich.catmerge.ui.game.previewGameOverEngine
 import io.github.danilyanich.catmerge.ui.game.previewState
+import io.github.danilyanich.catmerge.ui.game.printPreviewEffects
 import io.github.danilyanich.catmerge.ui.menu.MenuPreview
 import io.github.danilyanich.catmerge.ui.menu.MenuScreen
 
@@ -316,6 +317,7 @@ internal fun LayoutHandwriting() {
 @LayoutSizes
 @Composable
 internal fun LayoutPetting() {
+  printPreviewEffects()
   val sprites = remember { CatSprites() }
   Canvas(Modifier.fillMaxSize().wallpaper().windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)) {
     val row = size.height / CatTier.entries.size

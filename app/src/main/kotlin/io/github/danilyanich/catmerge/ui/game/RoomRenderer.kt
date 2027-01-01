@@ -1,5 +1,8 @@
 package io.github.danilyanich.catmerge.ui.game
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -7,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameState
@@ -29,29 +33,48 @@ private const val UNIT = 40f
 private const val WALL = WorldFrame.WALL_THICKNESS * UNIT
 
 /** Separate strips keep the empty middle of a large box out of the bitmap cache. */
-internal fun Modifier.roomAndBox(config: GameConfig, layout: StageLayout) = wallpaper().drawWithCache {
-  // During a zero-height layout pass the screen can span millions of world units.
-  if (layout.scale < 1f) return@drawWithCache onDrawBehind {}
-  val scale = layout.scale / UNIT
-  val w = config.boxWidth * UNIT
-  val h = config.boxHeight * UNIT
-  val rim = Offset(layout.toScreenX(0f), layout.toScreenY(config.boxHeight))
-  val base = Offset(rim.x, layout.toScreenY(0f))
+internal class BoxPrints(config: GameConfig, layout: StageLayout) {
+  private val scale = layout.scale / UNIT
+  private val w = config.boxWidth * UNIT
+  private val h = config.boxHeight * UNIT
+  private val base = Offset(layout.toScreenX(0f), layout.toScreenY(0f))
   val floor = PencilSketch {
-    floorboards(-base.x / scale, (size.width - base.x) / scale, (size.height - base.y) / scale, w)
+    val screen = layout.dropArea
+    floorboards(-base.x / scale, (screen.right - base.x) / scale, (screen.bottom - base.y) / scale, w)
   }.printSurface(scale)
   val left = PencilSketch { side(h, left = true) }.printSurface(scale)
   val right = PencilSketch { side(h, left = false) }.printSurface(scale)
   val bottom = PencilSketch { bottom(w) }.printSurface(scale)
-  val inside = Size(w * scale, h * scale)
+
+  fun prepareToDraw() {
+    floor.image.prepareToDraw()
+    left.image.prepareToDraw()
+    right.image.prepareToDraw()
+    bottom.image.prepareToDraw()
+  }
+}
+
+internal fun Modifier.roomAndBox(config: GameConfig, layout: StageLayout, prints: () -> BoxPrints?) = wallpaper().drawWithCache {
+  if (layout.scale < 1f) return@drawWithCache onDrawBehind {}
+  val rim = Offset(layout.toScreenX(0f), layout.toScreenY(config.boxHeight))
+  val base = Offset(rim.x, layout.toScreenY(0f))
+  val inside = Size(config.boxWidth * layout.scale, config.boxHeight * layout.scale)
+  val other = rim + Offset(inside.width, 0f)
   onDrawBehind {
-    drawPrint(floor, base)
+    val box = prints()
+    if (box != null) drawPrint(box.floor, base)
+    else {
+      // An immediate tap or window resize can beat the worker. Keep the collision edges exact.
+      val wall = WorldFrame.WALL_THICKNESS * layout.scale
+      drawRect(Color(0xFFE2B576), rim - Offset(wall, 0f), Size(inside.width + 2 * wall, inside.height + wall))
+    }
     drawRect(Color(0xFFFFEBD0), rim, inside)
     drawRect(paperGrain, rim, inside, alpha = 0.94f)
-    drawPrint(left, rim)
-    val other = rim + Offset(inside.width, 0f)
-    scale(-1f, 1f, other) { drawPrint(right, other) }
-    drawPrint(bottom, base)
+    if (box != null) {
+      drawPrint(box.left, rim)
+      scale(-1f, 1f, other) { drawPrint(box.right, other) }
+      drawPrint(box.bottom, base)
+    }
   }
 }
 
@@ -109,12 +132,10 @@ internal fun Modifier.nextBubble() = sketch(160f) {
   line(ROSE, 4f, "M112 11 L143 32 M121 22 L140 38", 0.66f)
 }
 
-/** The guide, twisted yarn and its red overprint are registered to the same stage as the cats. */
-internal class StagePaths(config: GameConfig, layout: StageLayout) {
+/** Only the worker and the standalone previews rasterize these strokes. */
+internal class StagePrints(config: GameConfig, layout: StageLayout) {
   private val scale = layout.scale / UNIT
   private val w = config.boxWidth * UNIT
-  val left = Offset(layout.toScreenX(0f), layout.toScreenY(config.dangerLineY))
-  private val right = layout.toScreenX(config.boxWidth)
   val guide = PencilSketch {
     var y = 0
     while (y < config.dropY * UNIT) {
@@ -146,6 +167,18 @@ internal class StagePaths(config: GameConfig, layout: StageLayout) {
       line(light, 1.6f, "M${x - 3} 2 l4 -5")
     }
   }.print(Offset.Zero, scale)
+}
+
+/** An immediate tap or a resize must not wait for the detailed guide and yarn. */
+internal class StagePaths(config: GameConfig, layout: StageLayout) {
+  var prints by mutableStateOf<StagePrints?>(null)
+  val left = Offset(layout.toScreenX(0f), layout.toScreenY(config.dangerLineY))
+  private val right = layout.toScreenX(config.boxWidth)
+  val unit = layout.scale / UNIT
+  val thread = Path().apply {
+    moveTo(left.x, left.y)
+    quadraticTo((left.x + right) / 2, left.y + 12 * unit, right, left.y)
+  }
 
   // The sides and floor cover loose marks. Above the rim a falling cat has room for both ears.
   val openBox = Path().apply {
@@ -165,11 +198,17 @@ internal class StagePaths(config: GameConfig, layout: StageLayout) {
 }
 
 internal fun DrawScope.drawYarnLine(engine: GameState, paths: StagePaths) = with(paths) {
+  val ink = prints
+  if (ink == null) {
+    val color = if (engine.isWarning) 0xFFB70D20 else 0xFFCB3958
+    drawPath(thread, Color(color), style = Stroke(4.5f * unit))
+    return@with
+  }
   val progress = engine.warningProgress
   if (engine.isWarning) {
     val pulse = 0.5f + 0.5f * sin(engine.time.toFloat() * 14f)
-    drawPrint(glow, left, (0.2f + 0.3f * progress) * pulse)
+    drawPrint(ink.glow, left, (0.2f + 0.3f * progress) * pulse)
   }
-  drawPrint(yarn, left)
-  if (progress > 0f) drawPrint(warning, left, progress)
+  drawPrint(ink.yarn, left)
+  if (progress > 0f) drawPrint(ink.warning, left, progress)
 }

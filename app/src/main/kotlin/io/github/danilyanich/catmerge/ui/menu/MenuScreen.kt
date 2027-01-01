@@ -16,16 +16,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.ROSE
-import io.github.danilyanich.catmerge.ui.drawing.sketch
+import io.github.danilyanich.catmerge.ui.drawing.PencilSketch
+import io.github.danilyanich.catmerge.ui.drawing.SurfacePrint
+import io.github.danilyanich.catmerge.ui.drawing.surface
 import io.github.danilyanich.catmerge.ui.drawing.wallpaper
 import io.github.danilyanich.catmerge.ui.gallery.CatPortrait
 import io.github.danilyanich.catmerge.ui.game.BestScore
 import io.github.danilyanich.catmerge.ui.game.GameIcon
+import io.github.danilyanich.catmerge.ui.game.LocalButtonPrints
 import io.github.danilyanich.catmerge.ui.game.MusicButton
 import io.github.danilyanich.catmerge.ui.game.RoundIconButton
 import io.github.danilyanich.catmerge.ui.game.discoveryDot
@@ -59,15 +64,21 @@ internal fun MenuScreen(
       showDiscovery = false
     }
   }
-  Box(Modifier.fillMaxSize().wallpaper()) {
+  Box(remember { Modifier.fillMaxSize().wallpaper() }) {
     // The wallpaper fills the whole screen, but the menu keeps clear of a camera cutout.
     BoxWithConstraints(
       Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout),
       contentAlignment = Alignment.Center,
     ) {
       val menu = MenuLayout.fit(maxWidth, maxHeight)
+      val buttons = LocalButtonPrints.current
+      val side = with(LocalDensity.current) { menu.small.roundToPx() }
+      LaunchedEffect(buttons, side, discovery) {
+        // The portrait turns back into the gallery symbol after the discovery animation.
+        if (discovery != null) buttons?.prepare(GameIcon.Gallery, side)
+      }
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Hero(tier, Modifier.size(menu.hero), sprites, onPet, onPoke, if (preview) previewMillis else null)
+        Hero(tier, menu.hero, sprites, onPet, onPoke, if (preview) previewMillis else null)
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(menu.gap),
@@ -99,7 +110,7 @@ internal fun MenuScreen(
 @Composable
 private fun Hero(
   tier: CatTier,
-  modifier: Modifier,
+  side: Dp,
   sprites: CatSprites,
   onPet: (CatTier) -> Unit,
   onPoke: (CatTier) -> Unit,
@@ -128,12 +139,14 @@ private fun Hero(
       cushion.animateTo(0f, tween(250))
     }
   }
-  Box(modifier) {
+  val pixels = with(LocalDensity.current) { side.roundToPx() }
+  val pillow = remember(pixels) { SurfacePrint(pixels, 480f, ::pillow) }
+  Box(Modifier.size(side)) {
     Box(Modifier.fillMaxSize().graphicsLayer {
       transformOrigin = TransformOrigin(0.5f, 0.95f)
       scaleX = 1f + 0.075f * cushion.value
       scaleY = 1f - 0.32f * cushion.value
-    }.pillow())
+    }.surface(pillow))
     CatPortrait(
       tier,
       Modifier.fillMaxSize().graphicsLayer {
@@ -146,13 +159,13 @@ private fun Hero(
         scaleY = 0.6f + 0.4f * t - 0.08f * press
         alpha = (t * 5).coerceAtMost(1f)
       },
-      false, onPet, onPoke, sprites, onImpact = { impacts++ },
+      onPet, onPoke, sprites, onImpact = { impacts++ },
     )
   }
 }
 
 /** A stuffed pillow with the left corner tucked in. The dashed seam follows the curved front. */
-private fun Modifier.pillow() = sketch(480f, grain = 0.73f) {
+private fun pillow() = PencilSketch(grain = 0.73f) {
   val plum = 0x983554
   val shadow = "M33 438 Q66 425 236 433 Q371 421 446 437 Q431 461 253 462 Q78 461 33 438 Z"
   shade(UMBER, shadow, -4, 5f, 0.32f)

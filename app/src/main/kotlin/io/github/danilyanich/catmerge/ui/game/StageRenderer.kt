@@ -12,8 +12,8 @@ import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatLayer
 import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
-import io.github.danilyanich.catmerge.ui.drawing.Print
 import io.github.danilyanich.catmerge.ui.drawing.drawPrint
+import io.github.danilyanich.catmerge.ui.theme.Ink
 import kotlin.math.sin
 
 /**
@@ -31,7 +31,7 @@ internal fun DrawScope.drawStage(
   showGuide: Boolean,
 ) {
   if (!engine.isGameOver) {
-    engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat(), paths.guide, showGuide) }
+    engine.heldTier?.let { drawDropper(it, engine, layout, sprites, animations.clock.toFloat(), paths, showGuide) }
   }
   // Ears and loose strokes can reach beyond a collision circle. Keep every face visible.
   clipPath(paths.openBox) {
@@ -103,14 +103,24 @@ private fun DrawScope.drawDropper(
   layout: StageLayout,
   sprites: CatSprites,
   clock: Float,
-  guide: Print,
+  paths: StagePaths,
   showGuide: Boolean,
 ) {
   val x = layout.toScreenX(engine.aimX)
   if (showGuide) {
     val top = layout.toScreenY(engine.config.dropY - tier.radius)
     val end = layout.toScreenY(engine.landingBottom(engine.aimX, tier.radius))
-    if (end > top) clipRect(top = top, bottom = end) { drawPrint(guide, Offset(x, top)) }
+    if (end > top) clipRect(top = top, bottom = end) {
+      val guide = paths.prints?.guide
+      if (guide != null) drawPrint(guide, Offset(x, top))
+      else {
+        var y = top
+        while (y < end) {
+          drawCircle(Ink, 1.5f * paths.unit, Offset(x, y), alpha = 0.51f)
+          y += 10 * paths.unit
+        }
+      }
+    }
   }
   // The waiting cat bobs gently and blinks now and then.
   val bob = sin(clock * 2.4f) * 0.06f

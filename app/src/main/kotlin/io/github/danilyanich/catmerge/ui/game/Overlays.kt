@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,10 +52,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.ui.art.CatFace
-import io.github.danilyanich.catmerge.ui.art.CatSprites
 import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.art.portraitSprites
+import io.github.danilyanich.catmerge.ui.drawing.PencilSketch
+import io.github.danilyanich.catmerge.ui.drawing.SurfacePrint
 import io.github.danilyanich.catmerge.ui.drawing.paperSheet
-import io.github.danilyanich.catmerge.ui.drawing.sketch
+import io.github.danilyanich.catmerge.ui.drawing.surface
 import io.github.danilyanich.catmerge.ui.theme.Ink
 import io.github.danilyanich.catmerge.ui.theme.SUN
 import io.github.danilyanich.catmerge.ui.theme.Sizes
@@ -175,6 +178,13 @@ internal fun GameOverOverlay(
     }
   }
   val sizes = fitCard(area) { gameOverCardSize(it, portrait = biggestTier != null) }
+  val buttons = LocalButtonPrints.current
+  val density = LocalDensity.current
+  LaunchedEffect(buttons, sizes) {
+    // Both prints can finish during the 1.2 s replay guard.
+    buttons?.prepare(GameIcon.Home, with(density) { sizes.secondaryButton.roundToPx() })
+    buttons?.prepare(GameIcon.PlayAgain, with(density) { sizes.primaryButton.roundToPx() })
+  }
   Card(sizes) {
     if (biggestTier != null) {
       VictoryPortrait(biggestTier, sizes.portrait, if (preview) victoryPreview else null)
@@ -182,7 +192,7 @@ internal fun GameOverOverlay(
     ScoreNumber(score, sizes.finalScore)
     // The rays of a new best score draw behind the whole card and take no room of their own.
     Box(Modifier.zIndex(-1f), contentAlignment = Alignment.Center) {
-      if (isNewBest) SunBurst(Modifier.matchParentSize().requiredSize(sizes.finalCrown * SUN_BURST_SCALE))
+      if (isNewBest) SunBurst(sizes.finalCrown * SUN_BURST_SCALE, Modifier.matchParentSize())
       BestScore(bestScore, size = sizes.finalCrown)
     }
     // The buttons appear later, but their room is there from the start, so nothing jumps.
@@ -199,7 +209,7 @@ internal fun GameOverOverlay(
 
 @Composable
 private fun VictoryPortrait(tier: CatTier, diameter: Dp, preview: Float?) {
-  val sprites = remember { CatSprites() }
+  val sprites = portraitSprites(tier, with(LocalDensity.current) { diameter.roundToPx() * 0.33f })
   val progress = remember { Animatable(preview ?: 0f) }
   LaunchedEffect(tier) {
     if (preview == null) progress.animateTo(1f, tween(900, easing = LinearEasing))
@@ -242,7 +252,7 @@ internal fun BestScore(bestScore: Int, size: Dp, modifier: Modifier = Modifier, 
     Box(Modifier.size(size).graphicsLayer {
       scaleX = scale.value
       scaleY = scale.value
-    }.crown())
+    }.then(remember { Modifier.crown() }))
     ScoreNumber(bestScore, (size.value * 0.8f).sp, best = true)
   }
 }
@@ -285,11 +295,11 @@ internal fun RoundIconButton(
         scaleX = scale.value
         scaleY = scale.value
       }
-      .buttonDrawing(icon, portrait != null),
+      .buttonDrawing(icon, size, portrait != null),
     contentAlignment = Alignment.Center,
   ) {
     if (portrait != null) {
-      val sprites = remember { CatSprites() }
+      val sprites = portraitSprites(portrait, with(LocalDensity.current) { size.roundToPx() * 0.32f })
       Canvas(Modifier.fillMaxSize()) {
         drawCat(sprites, portrait, center, this.size.minDimension * 0.32f, face = CatFace.Happy)
       }
@@ -332,7 +342,7 @@ private fun ConfirmRestartButton(onRestart: () -> Unit, size: Dp) {
 
 /** Slowly turning rays behind the crown of a new best score. */
 @Composable
-private fun SunBurst(modifier: Modifier) {
+private fun SunBurst(side: Dp, modifier: Modifier) {
   var turn by remember { mutableFloatStateOf(0f) }
   if (!LocalInspectionMode.current) {
     LaunchedEffect(Unit) {
@@ -343,17 +353,21 @@ private fun SunBurst(modifier: Modifier) {
       }
     }
   }
-  Box(modifier.graphicsLayer { rotationZ = turn }.sketch(200f) {
-    repeat(13) { index ->
-      val a = index * 2 * PI / 13
-      fun point(angle: Double, distance: Int) =
-        "${100 + (cos(angle) * distance).toInt()} ${100 + (sin(angle) * distance).toInt()}"
-      val tip = 98 - (index * 7 % 17)
-      val ray = "M${point(a, 33)} L${point(a - 0.1, tip)} L${point(a + 0.09, tip - 4)} Z"
-      shade(SUN, ray, (a * 180 / PI).toInt(), 6f, 0.54f)
-      line(SUN, 2.8f, "M${point(a, 42)} L${point(a + 0.04, tip)}", 0.58f)
-    }
-  })
+  val pixels = with(LocalDensity.current) { side.roundToPx() }
+  val rays = remember(pixels) { SurfacePrint(pixels, 200f, ::sunRays) }
+  Box(modifier.requiredSize(side).graphicsLayer { rotationZ = turn }.surface(rays))
+}
+
+private fun sunRays() = PencilSketch {
+  repeat(13) { index ->
+    val a = index * 2 * PI / 13
+    fun point(angle: Double, distance: Int) =
+      "${100 + (cos(angle) * distance).toInt()} ${100 + (sin(angle) * distance).toInt()}"
+    val tip = 98 - (index * 7 % 17)
+    val ray = "M${point(a, 33)} L${point(a - 0.1, tip)} L${point(a + 0.09, tip - 4)} Z"
+    shade(SUN, ray, (a * 180 / PI).toInt(), 6f, 0.54f)
+    line(SUN, 2.8f, "M${point(a, 42)} L${point(a + 0.04, tip)}", 0.58f)
+  }
 }
 
 /**
@@ -390,9 +404,9 @@ internal fun CardTransition(
       .drawBehind { drawRect(Ink.copy(alpha = 0.35f * progress.value)) }
       .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
   ) {
-    // Scale only the drawing. The buttons keep their full touch areas throughout the transition.
+    // Bound the temporary alpha layer to the card. Only the drawing scales, never the hit areas.
     Box(
-      Modifier.place(area).graphicsLayer { alpha = progress.value }.drawWithContent {
+      Modifier.place(area).wrapContentSize().graphicsLayer { alpha = progress.value }.drawWithContent {
         scale(0.82f + 0.18f * progress.value) { this@drawWithContent.drawContent() }
       },
       contentAlignment = Alignment.Center,

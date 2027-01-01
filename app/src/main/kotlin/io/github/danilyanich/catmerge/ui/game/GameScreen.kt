@@ -43,36 +43,48 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.danilyanich.catmerge.game.CatTier
 import io.github.danilyanich.catmerge.game.GameConfig
 import io.github.danilyanich.catmerge.game.GameState
+import io.github.danilyanich.catmerge.ui.art.CatFace
 import io.github.danilyanich.catmerge.ui.art.CatSprites
+import io.github.danilyanich.catmerge.ui.art.FirstCats
+import io.github.danilyanich.catmerge.ui.art.LocalFirstCats
 import io.github.danilyanich.catmerge.ui.art.drawCat
+import io.github.danilyanich.catmerge.ui.drawing.printDispatcher
 import io.github.danilyanich.catmerge.ui.gallery.GalleryScreen
-import io.github.danilyanich.catmerge.ui.gallery.prepareGallery
 import io.github.danilyanich.catmerge.ui.game.GameViewModel.Screen
 import io.github.danilyanich.catmerge.ui.menu.MenuScreen
 import io.github.danilyanich.catmerge.ui.theme.Sizes
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 internal val LocalButtonSound = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
-  GameViewport(viewModel.state.config) { layout, sizes, safe ->
+  GameViewport(viewModel.state.config) { layout, sizes, _ ->
     val buttons = remember(layout) { ButtonPrints() }
     CompositionLocalProvider(LocalButtonSound provides viewModel::button, LocalButtonPrints provides buttons) {
-      GameContent(viewModel, layout, sizes, safe)
+      GameContent(viewModel, layout, sizes)
     }
   }
 }
 
 /** Each canvas uses a different radius. Keep its prints across visits, but never its animations. */
-internal class PlaySprites {
-  val stage = CatSprites()
-  val bubble = CatSprites()
+internal class PlayArt(config: GameConfig, layout: StageLayout, first: FirstCats? = null) {
+  val stage = CatSprites(first)
+  val bubble = CatSprites(first)
+  var box by mutableStateOf<BoxPrints?>(null)
+  val paths = StagePaths(config, layout)
+
+  init {
+    if (first == null && layout.scale >= 1f) {
+      paths.prints = StagePrints(config, layout)
+      box = BoxPrints(config, layout)
+    }
+  }
 }
 
 @Composable
-private fun GameContent(viewModel: GameViewModel, layout: StageLayout, sizes: Sizes, safe: PixelRect) {
+private fun GameContent(viewModel: GameViewModel, layout: StageLayout, sizes: Sizes) {
   // Leaving the app pauses and saves the game.
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onAppHidden() }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAppVisible() }
@@ -88,33 +100,49 @@ private fun GameContent(viewModel: GameViewModel, layout: StageLayout, sizes: Si
   }
 
   val density = LocalDensity.current
-  val play = remember(layout) { PlaySprites() }
-  val gallery = remember(layout) { CatSprites() }
-  val hero = viewModel.collection.counts.keys.maxOrNull() ?: CatTier.GINGER_TABBY
-  val menu = remember(hero, layout) { CatSprites() }
-  LaunchedEffect(layout) {
-    if (layout.scale < 1f) return@LaunchedEffect
-    // Take the snapshot before suspending. A round can start while the worker is printing.
-    val first = listOfNotNull(viewModel.state.heldTier) + viewModel.state.cats.map { it.tier }
-    val next = viewModel.nextTier
-    val diameter = with(density) { sizes.nextBubble.roundToPx().toFloat() }
-    play.bubble.prepare(next, next.bubbleRadius(diameter))
-    for (tier in (first + CatTier.entries).distinct()) {
-      play.stage.prepare(tier, tier.radius * layout.scale)
-      if (tier in CatTier.SPAWNABLE) play.bubble.prepare(tier, tier.bubbleRadius(diameter))
-    }
-  }
+  val first = checkNotNull(LocalFirstCats.current)
+  val buttons = LocalButtonPrints.current
+  val side = with(density) { sizes.pauseButton.roundToPx() }
+  // Queue both navigation buttons before the larger prints, even for an immediate tap.
+  LaunchedEffect(buttons, side) { buttons?.prepare(GameIcon.Back, side) }
+  LaunchedEffect(buttons, side) { buttons?.prepare(GameIcon.Pause, side) }
+  LaunchedEffect(Unit) { prepareEffects() }
   if (viewModel.screen == Screen.Gallery) {
-    GalleryScreen(viewModel.collection, viewModel::home, viewModel::pet, viewModel::poke, gallery)
+    GalleryScreen(viewModel.collection, viewModel::home, viewModel::pet, viewModel::poke)
     return
   }
-  if (viewModel.screen == Screen.Menu) {
-    LaunchedEffect(layout) {
-      gallery.prepareGallery(safe.width.roundToInt(), safe.height.roundToInt(), sizes, density)
+  val config = viewModel.state.config
+  val play = remember(layout, first) { PlayArt(config, layout, first) }
+  LaunchedEffect(play) {
+    // During a zero-height layout pass the screen can span millions of world units.
+    if (layout.scale < 1f) return@LaunchedEffect
+    play.paths.prints = withContext(printDispatcher) { StagePrints(config, layout) }
+    play.box = withContext(printDispatcher) { BoxPrints(config, layout).also { it.prepareToDraw() } }
+  }
+  LaunchedEffect(play, viewModel.biggestTier) {
+    if (layout.scale < 1f) return@LaunchedEffect
+    // Snapshot the pile before suspending. Prepare through the next possible merge, so an
+    // empty round does not allocate the largest bodies and manes in the game.
+    val visible = listOfNotNull(viewModel.state.heldTier) + viewModel.state.cats.map { it.tier }
+    // Two lions can leave a smaller pile without resetting the round's biggest tier.
+    val spawn = CatTier.SPAWNABLE.last()
+    val largest = maxOf(visible.maxOrNull() ?: spawn, viewModel.biggestTier ?: spawn, spawn)
+    val last = largest.next ?: largest
+    play.stage.releaseAbove(last)
+    val next = viewModel.nextTier
+    val diameter = with(density) { sizes.nextBubble.roundToPx().toFloat() }
+    val idle = listOf(CatFace.Idle)
+    play.bubble.prepare(next, next.bubbleRadius(diameter), idle)
+    for (tier in (visible + CatTier.entries.take(last.level)).distinct()) {
+      play.stage.prepare(tier, tier.radius * layout.scale)
+      if (tier in CatTier.SPAWNABLE) play.bubble.prepare(tier, tier.bubbleRadius(diameter), idle)
     }
+  }
+  if (viewModel.screen == Screen.Menu) {
+    val hero = viewModel.collection.counts.keys.maxOrNull() ?: CatTier.GINGER_TABBY
     MenuScreen(
       tier = hero,
-      sprites = menu,
+      sprites = remember(hero, layout) { CatSprites(first) },
       best = maxOf(viewModel.bestScore, viewModel.score),
       discovery = viewModel.collection.latest.takeIf { viewModel.collection.unseen },
       soundOn = viewModel.soundOn,
@@ -129,7 +157,6 @@ private fun GameContent(viewModel: GameViewModel, layout: StageLayout, sizes: Si
     return
   }
   if (viewModel.screen == Screen.Playing) {
-    val buttons = LocalButtonPrints.current
     val pause = pauseSizes(layout.cardArea, viewModel.hasProgress)
     LaunchedEffect(buttons, pause) { buttons?.preparePause(pause, density) }
   }
@@ -139,13 +166,12 @@ private fun GameContent(viewModel: GameViewModel, layout: StageLayout, sizes: Si
         viewModel.onFrame(time)
         viewModel.feedback.take(time)?.let { view.playPulse(it) }
       }
-      if (viewModel.screen != Screen.Playing) delay(25)
     }
   }
   GameScreenContent(
     layout = layout,
     sizes = sizes,
-    sprites = play,
+    art = play,
     engine = viewModel.state,
     animations = viewModel.animations,
     frame = { viewModel.frame },
@@ -249,16 +275,15 @@ internal fun GameScreenContent(
   actions: GameActions,
   victoryPreview: Float = 1f,
   cardPreview: Float = 1f,
-  sprites: PlaySprites = remember { PlaySprites() },
+  art: PlayArt = remember(layout) { PlayArt(engine.config, layout) },
 ) {
   Box(Modifier.fillMaxSize()) {
     val points = remember(layout) { Handwriting(layout.scale, halo = true) }
     val config = engine.config
-    val paths = remember(layout) { StagePaths(config, layout) }
     val input = remember(layout, state.screen) { DropInput(layout.dropArea) }
 
     // The room and the box never move, so this layer does not redraw with every frame.
-    Box(remember(layout) { Modifier.fillMaxSize().graphicsLayer().roomAndBox(config, layout) })
+    Box(remember(layout, art) { Modifier.fillMaxSize().graphicsLayer().roomAndBox(config, layout) { art.box } })
 
     Canvas(
       Modifier.fillMaxSize().pointerInput(layout, state.screen) {
@@ -282,11 +307,11 @@ internal fun GameScreenContent(
       }
     ) {
       val _ = frame()
-      drawStage(engine, layout, sprites.stage, animations, points, paths, showGuide = !input.cancelling)
+      drawStage(engine, layout, art.stage, animations, points, art.paths, showGuide = !input.cancelling)
     }
 
     Hud(layout, sizes, state, actions) {
-      NextBubble(state.nextTier, sizes.nextBubble, sprites.bubble, engine, layout, frame)
+      NextBubble(state.nextTier, sizes.nextBubble, art.bubble, engine, layout, frame)
     }
 
     if (state.screen == Screen.Paused || state.screen == Screen.GameOver) {
@@ -378,7 +403,7 @@ private fun NextBubble(
 ) {
   var origin by remember { mutableStateOf(Offset.Zero) }
   Canvas(Modifier.size(diameter).onGloballyPositioned { origin = it.positionInRoot() }
-    .nextBubble()) {
+    .then(remember { Modifier.nextBubble() })) {
     val _ = frame()
     val radius = tier.bubbleRadius(size.minDimension)
     val start = Offset(size.width / 2, size.height * 0.55f)

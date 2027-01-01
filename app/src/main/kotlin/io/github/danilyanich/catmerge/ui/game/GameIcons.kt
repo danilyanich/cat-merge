@@ -1,17 +1,19 @@
 package io.github.danilyanich.catmerge.ui.game
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import io.github.danilyanich.catmerge.ui.art.GRAPHITE
 import io.github.danilyanich.catmerge.ui.art.PAPER
 import io.github.danilyanich.catmerge.ui.art.ROSE
 import io.github.danilyanich.catmerge.ui.drawing.PencilSketch
-import io.github.danilyanich.catmerge.ui.drawing.Print
-import io.github.danilyanich.catmerge.ui.drawing.drawPrint
+import io.github.danilyanich.catmerge.ui.drawing.SurfacePrint
 import io.github.danilyanich.catmerge.ui.drawing.sketch
+import io.github.danilyanich.catmerge.ui.drawing.surface
 import io.github.danilyanich.catmerge.ui.theme.BRICK
 import io.github.danilyanich.catmerge.ui.theme.COBALT
 import io.github.danilyanich.catmerge.ui.theme.OCHRE
@@ -20,8 +22,6 @@ import io.github.danilyanich.catmerge.ui.theme.SUN
 import io.github.danilyanich.catmerge.ui.theme.Sizes
 import io.github.danilyanich.catmerge.ui.theme.UMBER
 import io.github.danilyanich.catmerge.ui.theme.VIOLET
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** The two restart arrows have different jobs: one asks for confirmation, one starts a new round. */
 internal enum class GameIcon(val pigment: Int, val edge: Int, val angle: Int) {
@@ -43,9 +43,11 @@ internal val LocalButtonPrints = staticCompositionLocalOf<ButtonPrints?> { null 
 
 /** Reuse the buttons when a card closes and opens again. The cache lasts for one window size. */
 internal class ButtonPrints {
-  private val prints = mutableMapOf<Pair<GameIcon, Int>, Print>()
+  private val prints = mutableMapOf<Pair<GameIcon, Int>, SurfacePrint>()
 
-  fun get(icon: GameIcon, side: Int) = prints.getOrPut(icon to side) { icon.print(side) }
+  fun get(icon: GameIcon, side: Int) = prints.getOrPut(icon to side) { SurfacePrint(side, 200f) { icon.sketch() } }
+
+  suspend fun prepare(icon: GameIcon, side: Int) = get(icon, side).prepare()
 
   /** Print the controls during play, before the pause animation needs its first frame. */
   suspend fun preparePause(sizes: Sizes, density: Density) {
@@ -56,29 +58,25 @@ internal class ButtonPrints {
       GameIcon.SoundOn, GameIcon.MusicOff, GameIcon.SoundOff, GameIcon.Check,
     )
     for (icon in controls) {
-      val side = if (icon == GameIcon.Play) large else small
-      val key = icon to side
-      if (key in prints) continue
-      val print = withContext(Dispatchers.Default) { icon.print(side) }
-      if (key !in prints) prints[key] = print
+      prepare(icon, if (icon == GameIcon.Play) large else small)
     }
   }
 }
 
 @Composable
-internal fun Modifier.buttonDrawing(icon: GameIcon, portrait: Boolean = false): Modifier {
+internal fun Modifier.buttonDrawing(icon: GameIcon, size: Dp, portrait: Boolean = false): Modifier {
   val prints = LocalButtonPrints.current
-  return drawWithCache {
-    val side = size.width.toInt().coerceAtLeast(1)
-    val print = if (portrait || prints == null) icon.print(side, portrait) else prints.get(icon, side)
-    onDrawBehind { drawPrint(print) }
+  val side = with(LocalDensity.current) { size.roundToPx() }
+  val button = remember(prints, icon, side, portrait) {
+    if (portrait || prints == null) SurfacePrint(side, 200f) { icon.sketch(portrait) } else prints.get(icon, side)
   }
+  return surface(button)
 }
 
 /** Each disk fits a 200-unit square. The heavier return stroke sits on the lower rim.
  * The symbols have a dark keyline so the exposed paper reads even across gaps in the crayon. */
-private fun GameIcon.print(side: Int, portrait: Boolean = false) = PencilSketch(grain = 0.79f) {
-  val icon = this@print
+private fun GameIcon.sketch(portrait: Boolean = false) = PencilSketch(grain = 0.79f) {
+  val icon = this@sketch
   val circle = when (icon) {
     GameIcon.Play, GameIcon.Back ->
       "M93 9 C151 1 191 48 192 99 Q194 143 154 176 Q123 199 76 189 C33 177 5 140 8 95 Q13 22 93 9 Z"
@@ -104,7 +102,7 @@ private fun GameIcon.print(side: Int, portrait: Boolean = false) = PencilSketch(
     line(RASPBERRY, 3.8f, "M11 114 L181 48 M16 137 L163 65 M40 165 L195 108 M64 180 L188 127", 0.72f)
   }
   if (!portrait) symbol(icon)
-}.printSurface(side / 200f)
+}
 
 private fun PencilSketch.symbol(icon: GameIcon) {
   val dark = icon.edge

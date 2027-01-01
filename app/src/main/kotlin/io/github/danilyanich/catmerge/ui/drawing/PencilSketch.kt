@@ -26,6 +26,10 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+
+// Leave the other core of a small phone free for gameplay. All background printing shares this queue.
+internal val printDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 /** A transparent, tightly cropped print. [offset] places it relative to the chosen registration point. */
 internal class Print(val image: ImageBitmap, val offset: Offset)
@@ -66,9 +70,16 @@ internal class PencilSketch(private val grain: Float = 0.6f, draw: PencilSketch.
 
   /** Long strokes on paper and cardboard get their grain from the paper. Subdividing each
    * sweep into tiny fragments, as on the fur, stalls the first frame of a screen. */
-  fun printSurface(scale: Float) = print(Offset.Zero, scale, roughHatching = false)
+  fun printSurface(scale: Float) = print(Offset.Zero, scale, Finish.Surface)
 
-  fun print(origin: Offset, scale: Float, roughHatching: Boolean = true): Print {
+  /** A small software bitmap avoids large GPU stencil buffers for the temporary outlines. */
+  fun printBase(scale: Float) = print(Offset.Zero, scale, Finish.Base)
+
+  fun print(origin: Offset, scale: Float) = print(origin, scale, Finish.Pencil)
+
+  private enum class Finish { Base, Surface, Pencil }
+
+  private fun print(origin: Offset, scale: Float, finish: Finish): Print {
     val left = floor((bounds.left - origin.x) * scale) - 2
     val top = floor((bounds.top - origin.y) * scale) - 2
     val width = ceil((bounds.right - origin.x) * scale - left).toInt() + 2
@@ -82,10 +93,14 @@ internal class PencilSketch(private val grain: Float = 0.6f, draw: PencilSketch.
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
       }
-      val random = Random(31 * origin.x.toInt() + origin.y.toInt())
-      for (mark in marks) mark.draw(this, paint, random, scale, roughHatching)
+      if (finish == Finish.Base) {
+        for (mark in marks) mark.drawBase(this, paint)
+      } else {
+        val random = Random(31 * origin.x.toInt() + origin.y.toInt())
+        for (mark in marks) mark.draw(this, paint, random, scale, finish == Finish.Pencil)
+      }
     }
-    addPaperGrain(canvas, scale, grain)
+    if (finish != Finish.Base) addPaperGrain(canvas, scale, grain)
     return Print(image, Offset(left, top))
   }
 }
@@ -101,6 +116,14 @@ private class Mark(
   val width: Float,
   val angle: Int?,
 ) {
+  fun drawBase(canvas: Canvas, paint: Paint) {
+    paint.color = rgb
+    paint.alpha = (pressure * if (angle == null) 255 else 208).roundToInt()
+    paint.style = if (angle == null && width > 0) Paint.Style.STROKE else Paint.Style.FILL
+    paint.strokeWidth = width
+    canvas.drawPath(path, paint)
+  }
+
   fun draw(canvas: Canvas, paint: Paint, random: Random, scale: Float, roughHatching: Boolean) {
     paint.color = rgb
     paint.pathEffect = null
@@ -168,6 +191,9 @@ private val paper by lazy {
   }
   createBitmap(side, side).apply { setPixels(pixels, 0, side, 0, 0, side, side) }
 }
+
+/** Build the fibers on the startup worker before the wallpaper needs its first dot. */
+internal fun preparePaper() = paper.prepareToDraw()
 
 /** A faint repeat of the same fibers on the uncolored parts of the sheet. */
 internal val paperGrain by lazy {

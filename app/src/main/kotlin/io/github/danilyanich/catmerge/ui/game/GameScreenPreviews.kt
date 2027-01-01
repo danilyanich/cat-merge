@@ -66,6 +66,7 @@ internal fun PreviewScreen(
   victoryPreview: Float = 1f,
   cardPreview: Float = 1f,
 ) {
+  printPreviewEffects()
   animations.update(0f, engine)
   GameViewport(engine.config) { layout, sizes, _ ->
     GameScreenContent(layout, sizes, engine, animations, { 0L }, state, GameActions(), victoryPreview, cardPreview)
