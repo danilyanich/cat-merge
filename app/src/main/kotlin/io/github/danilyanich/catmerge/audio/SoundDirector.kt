@@ -7,15 +7,16 @@ import kotlin.random.Random
 internal interface SoundOutput {
   fun music(mode: MusicMode)
   fun play(sound: SynthSound, volume: Float, rate: Float)
-  fun meow(voice: Meow, volume: Float, rate: Float)
+  fun meow(voice: Meow, volume: Float)
+  fun stopMeow()
   fun release()
 }
 
 /** Maps events to cues. The clock measures elapsed milliseconds. */
 internal class SoundDirector(private val output: SoundOutput, private val nowMillis: () -> Long) : GameSounds {
-  private var lastMeow: Long? = null
-  private var lastPurr: Long? = null
-  private val voices = Voices()
+  private var nextMeow = 0L
+  private var nextPet = 0L
+  private var goldenPetUntil = 0L
 
   override fun onButton(back: Boolean) {
     if (!muted) play(SynthSound.Button, volume = 0.4f, rate = if (back) 0.8f else 1.1f)
@@ -26,6 +27,16 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
   }
 
   override var muted: Boolean = false
+    set(value) {
+      field = value
+      if (value) {
+        output.stopMeow()
+        nextMeow = 0L
+        nextPet = 0L
+        goldenPetUntil = 0L
+      }
+    }
+
   override fun music(mode: MusicMode) = output.music(mode)
 
   override fun onEvent(event: GameEvent, intensity: Int) {
@@ -36,12 +47,12 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
         play(SynthSound.Land, volume = (event.speed / 18f).coerceIn(0.15f, 0.7f), rate = thumpRate(event.tier))
       is GameEvent.Merged -> {
         play(SynthSound.Pop, volume = 0.6f, rate = POP_RATES[intensity.coerceIn(POP_RATES.indices)])
-        meow(event.tier)
+        meow(event.tier.voice)
         if (event.tier == CatTier.LION) play(SynthSound.Chime, volume = 0.8f)
       }
       is GameEvent.LionsVanished -> {
         play(SynthSound.Chime, volume = 0.9f)
-        meow(CatTier.LION, rate = 0.5f)
+        meow(Meow.Lion)
       }
       GameEvent.WarningStarted -> play(SynthSound.UhOh, volume = 0.6f)
       is GameEvent.GameOver -> play(SynthSound.Lullaby, volume = 0.8f)
@@ -56,10 +67,13 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
   override fun onPet(tier: CatTier) {
     if (muted) return
     val now = nowMillis()
-    lastPurr?.let { if (now - it < 700L) return }
-    lastPurr = now
-    if (tier == CatTier.SIAMESE) meow(tier)
-    else play(SynthSound.Purr, volume = 0.55f, rate = 1.15f - (tier.level - 1) * 0.03f)
+    if (now < nextPet) return
+    if (tier == CatTier.SIAMESE) {
+      if (!meow(Meow.GoldenPetting, now)) return
+    } else {
+      play(SynthSound.Purr, volume = 0.55f, rate = 1.15f - (tier.level - 1) * 0.03f)
+    }
+    nextPet = now + 700L
   }
 
   override fun onDiscovery(tier: CatTier) {
@@ -68,19 +82,22 @@ internal class SoundDirector(private val output: SoundOutput, private val nowMil
   }
 
   override fun onPoke(tier: CatTier) {
-    if (tier == CatTier.PERSIAN) onPet(tier) else if (!muted) meow(tier)
+    if (tier == CatTier.PERSIAN) onPet(tier) else if (!muted) meow(tier.voice)
   }
 
   override fun release() {
     output.release()
   }
 
-  /** One meow at a time: a quick chain of merges pops every time but meows only now and then. */
-  private fun meow(tier: CatTier, rate: Float = meowRate(tier)) {
-    val now = nowMillis()
-    lastMeow?.let { if (now - it < MEOW_GAP_MILLIS) return }
-    lastMeow = now
-    output.meow(voices.next(tier), MEOW_VOLUME, rate)
+  /** A quick chain of merges pops every time but meows only now and then. */
+  private fun meow(voice: Meow, now: Long = nowMillis()): Boolean {
+    if (now < nextMeow) return false
+    // A continuous stroke sends many events. Let the 2.66 s response finish.
+    if (voice == Meow.GoldenPetting && now < goldenPetUntil) return false
+    nextMeow = now + MEOW_GAP_MILLIS
+    goldenPetUntil = if (voice == Meow.GoldenPetting) now + 2700L else 0L
+    output.meow(voice, MEOW_VOLUME)
+    return true
   }
 
   private fun play(sound: SynthSound, volume: Float, rate: Float = 1f) {

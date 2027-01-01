@@ -9,13 +9,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import kotlin.random.Random
 
 class SoundDirectorTest {
   @get:Rule val temp = TemporaryFolder()
   private var now = 0L
   private val cues = mutableListOf<String>()
   private val rates = mutableListOf<Float>()
+  private val voices = mutableListOf<Meow>()
+  private var stops = 0
   private val output = object : SoundOutput {
     override fun music(mode: MusicMode) = Unit
     override fun play(sound: SynthSound, volume: Float, rate: Float) {
@@ -23,8 +24,13 @@ class SoundDirectorTest {
       if (sound == SynthSound.Pop) rates += rate
     }
 
-    override fun meow(voice: Meow, volume: Float, rate: Float) {
+    override fun meow(voice: Meow, volume: Float) {
       cues += "Meow"
+      voices += voice
+    }
+
+    override fun stopMeow() {
+      stops++
     }
 
     override fun release() = Unit
@@ -32,12 +38,35 @@ class SoundDirectorTest {
   private val director = SoundDirector(output) { now }
   private val merge = GameEvent.Merged(1, CatTier.GRAY_TABBY, 1f, 1f, 30)
 
-  @Test fun everyBreedHasAChoiceAndAdjacentMeowsNeverRepeat() {
-    val voices = Voices(Random(73))
-    val calls = CatTier.entries.map { tier -> List(100) { voices.next(tier) } }
-    assertTrue(calls.all { it.distinct().size >= 2 })
-    assertTrue(calls.flatten().zipWithNext().none { (first, second) -> first == second })
-    assertEquals(Meow.entries.toSet(), calls.flatten().toSet())
+  @Test fun theSmallestKittenAndEveryMergeResultFollowThePreviewOrder() {
+    director.onPoke(CatTier.BLACK_KITTEN)
+    for (tier in CatTier.entries.drop(1)) {
+      now += 3000
+      director.onEvent(merge.copy(tier = tier))
+    }
+    assertEquals(
+      listOf(
+        Meow.YellowKitten, Meow.PinkKitten, Meow.LavenderKitten, Meow.Ginger, Meow.Golden,
+        Meow.Blue, Meow.Calico, Meow.Red, Meow.Swirl, Meow.Tiger, Meow.Lion,
+      ),
+      voices,
+    )
+  }
+
+  @Test fun aLongStrokeLetsTheGoldenCatsSecondVoiceFinish() {
+    director.onPoke(CatTier.SIAMESE)
+    now = 300
+    director.onPet(CatTier.SIAMESE)
+    repeat(26) {
+      now += 100
+      director.onPet(CatTier.SIAMESE)
+    }
+    assertEquals(listOf(Meow.Golden, Meow.GoldenPetting), voices)
+    now += 200
+    director.onPet(CatTier.SIAMESE)
+    now += 300
+    director.onPoke(CatTier.SIAMESE)
+    assertEquals(listOf(Meow.Golden, Meow.GoldenPetting, Meow.GoldenPetting, Meow.Golden), voices)
   }
 
   @Test fun buttonsAndBreedResponsesRespectMute() {
@@ -47,8 +76,12 @@ class SoundDirectorTest {
     director.onPet(CatTier.SIAMESE)
     director.muted = true
     director.onButton(true)
+    director.onPoke(CatTier.SIAMESE)
+    director.onPet(CatTier.SIAMESE)
     director.onEvent(GameEvent.WarningEnded)
     assertEquals(listOf("Button", "Purr", "Meow"), cues)
+    assertEquals(listOf(Meow.GoldenPetting), voices)
+    assertEquals(1, stops)
   }
 
   @Test
@@ -98,6 +131,7 @@ class SoundDirectorTest {
     director.muted = false
     director.onEvent(GameEvent.LionsVanished(1f, 1f, 1000))
     assertEquals(listOf("Chime", "Meow"), cues)
+    assertEquals(listOf(Meow.Lion), voices)
   }
 
   @Test

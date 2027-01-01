@@ -83,7 +83,7 @@ MainActivity                      Android entry point, full screen
         │   └── JBox2dPhysics → JBox2D world (circles in a box)
         ├── CatAnimations         faces, motion, and particles
         ├── TouchFeedback         Android touch effects
-        ├── SoundDirector         SoundPool: 10 synthesized effects, 6 meows; AudioTrack: music
+        ├── SoundDirector         SoundPool: 10 synthesized effects, 12 meows; AudioTrack: music
         └── PreferencesGameStore  SharedPreferences with JSON
 ```
 
@@ -163,7 +163,7 @@ A good reading order:
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
-4. `SoundPlayer` creates the SoundPool and loads the 6 meows. A background worker prepares
+4. `SoundPlayer` creates the SoundPool and loads the 12 meows. A background worker prepares
    the 10 synthesized effects and their WAV cache. Another worker streams the music.
 
    Code: [SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt)
@@ -278,7 +278,7 @@ Code: [GameViewModel.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/u
 | `Dropped` | The next cat jumps. A likely match looks up after release. | A soft "plip" |
 | `Landed` | A squash and blink; dust and startled neighbors after a hard fall | A thump: louder for faster cats, deeper for bigger cats |
 | `Merged` | Rings, hearts, paws, sparkles, "+points", and startled neighbors | A pop and a meow; a new lion also gets a chime |
-| `LionsVanished` | A white flash, confetti, hearts, and "+1000" | A chime and a very deep meow |
+| `LionsVanished` | A white flash, confetti, hearts, and "+1000" | A chime and the lion's meow |
 | `WarningStarted` | The yarn glows. The cats above it pulse after their grace period. | "Uh-oh" |
 | `WarningEnded` | The cats smile for 650 ms | One soft rising tone |
 | `GameOver` | The pile sleeps. The biggest cat celebrates on the card. | A lullaby |
@@ -649,9 +649,9 @@ The game has two kinds of sound effects:
   ([SoundSynth.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundSynth.kt))
   computes 10 effects with plain math: rising and falling sine tones, filtered noise, and bell tones.
   No recordings are involved.
-- **Recorded meows.** Six recordings from Wikimedia Commons live in
+- **Recorded meows.** The 12 clips of children imitating cats live in
   [`app/src/main/res/raw/`](../app/src/main/res/raw/).
-  [`CREDITS.md`](../CREDITS.md) lists the sources, CC0 or public-domain terms, and processing steps.
+  [`CREDITS.md`](../CREDITS.md#sounds) lists the four sources, the assignments, and the processing steps.
 
 | Sound | Shape | Plays when |
 |---|---|---|
@@ -674,22 +674,20 @@ If the cache is cleared, then the game renders the sounds again.
 
 **Playback.** `SoundPlayer`
 ([SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt))
-loads 10 synthesized effects and 6 meows into an Android `SoundPool` with 8 streams. Pops less than 600 ms apart
+loads 10 synthesized effects and 12 meows into an Android `SoundPool` with 8 streams. Pops less than 600 ms apart
 rise along a pentatonic scale up to one octave. `SoundDirector.onEvent`
 ([SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt))
 picks the sound, the volume, and the playback speed for each event.
 
-- [`Voices`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/Voices.kt) gives each
-  breed three recordings. The preferred recording has twice the weight of each alternative.
-  The last recording is excluded from the next draw, even when the breed changes.
-- A kitten meows high and fast, and a lion meows low and slow. `meowRate`
-  ([GameSounds.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/GameSounds.kt))
-  spreads the speeds from 1.55 down to 0.62.
+- [Voices.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/Voices.kt) gives each
+  drawing one recording. The pitch falls as the cats grow. Every recording plays at its natural speed.
+  A merge uses the voice of the new cat. A tap uses the same voice, except that Swirl purrs.
+- A stroke on the golden cat plays a second, longer meow. A continuous stroke lets that call finish.
+  A stroke on any other cat produces a purr.
 - The thump also gets deeper with the level (`thumpRate`,
   [GameSounds.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/GameSounds.kt)).
-- The player hears at most one meow per 150 ms. So a quick chain of merges pops every time but
-  meows only now and then
-  ([SoundDirector.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundDirector.kt)).
+- Every merge pops. Meows start at least 150 ms apart. A new meow replaces the previous one.
+  Muting the effects or leaving the app stops the current meow.
 
 **Volume.** The tablet's volume buttons change the media volume, and the game plays on the media
 volume
@@ -910,7 +908,7 @@ also protects everybody who installs the game from a GitHub release. Back up
 ## 11. Tests
 
 The JVM tests live in [`app/src/test/kotlin/`](../app/src/test/kotlin/). A normal run executes
-127 tests and skips two optional reports.
+128 tests and skips two optional reports.
 
 | Suite | Tests | What it checks |
 |---|---|---|
@@ -922,7 +920,7 @@ The JVM tests live in [`app/src/test/kotlin/`](../app/src/test/kotlin/). A norma
 | `CatCollectionTest` | 4 | Source pairs, chains, lions, stored counts, and the latest discovery |
 | `MusicTest` | 3 | Cache, loop seam, headroom, layer selection, fades and wrap |
 | `BalanceReportTest` | 2 + 2 optional reports | Serial and parallel runs agree for the balance report and the dropper report |
-| [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 8 | Breed voices, adjacent repeats, petting, buttons, chains, event cues, meow timing, muting, and cache replacement |
+| [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 9 | Voice order, the golden cat's second call, petting, buttons, chains, event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
 | [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 18 | Drops, landings, the tower fix, aim limits, merges, simultaneous contacts, chains, lions, warning delay and grace, fixed steps, guide, restart, seeds |
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
@@ -933,7 +931,7 @@ The JVM tests live in [`app/src/test/kotlin/`](../app/src/test/kotlin/). A norma
 | [`StageLayoutTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/StageLayoutTest.kt) | 8 | The top bar at the top and the stage at the bottom, the growth of the stage, the tablet box of 758 dp, a wide window, the camera cutout, the drop area and the card area, the stage shape, the conversions |
 | [`CatMoodTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/CatMoodTest.kt) | 12 | Faces, gaze, idle gestures, blink deadlines, warning eligibility, recovery, pop, and squash |
 | [`EffectsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsTest.kt) | 8 | Anticipation, reactions to nearby impacts and landings on a stack, paused blinking, merge bursts, lion confetti, landing dust, and "z" letters |
-| [`SoundSynthTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundSynthTest.kt) | 6 | Energy above 700 Hz, length, loudness, clipping, silent ends, repeatability, WAV header, meow speeds |
+| [`SoundSynthTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundSynthTest.kt) | 6 | Energy above 700 Hz, length, loudness, clipping, silent ends, repeatability, WAV header, landing pitch |
 
 The simulations use fixed seeds.
 [`TestHelpers.kt`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/TestHelpers.kt) adds
@@ -1127,6 +1125,27 @@ If `docs/drawings/` contains all four local `20261231_<time>~2.jpg` sheets from 
 [drawing plan](PLAN-DRAWINGS.md), then the script also uses ffmpeg to make `cat-comparison.png`.
 Each row shows the original on the left and the study on the right. The showcase lives in
 `build/previews/`. The layout viewer has its own renders and index.
+
+**Listen to the meows, or change a cut:**
+
+```sh
+python3 scripts/render-art.py
+python3 scripts/render-meows.py
+open build/previews/meows.html
+```
+
+The page plays the 12 meows from the smallest kitten to the lion, with each cat's petting
+animation. "Match volume" plays each clip at the loudness of the game. The
+[script](../scripts/render-meows.py) reads the four local recordings in `docs/meows/`, and `MEOWS`
+in the script lists the cut points. After a change to a cut, check the page again, write the game
+clips, and rebuild the APK:
+
+```sh
+python3 scripts/render-meows.py --game
+./gradlew assembleDebug
+```
+
+The clips replace the files in [`app/src/main/res/raw/`](../app/src/main/res/raw/).
 
 **Render individual previews to PNG files:**
 

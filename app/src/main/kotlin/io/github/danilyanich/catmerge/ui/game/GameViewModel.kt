@@ -175,6 +175,7 @@ class GameViewModel(
   /** The app went to the background: pause, save, and make sure the next frame does not jump. */
   fun onAppHidden() {
     visible = false
+    sounds.muted = true
     updateMusic()
     pause()
     lastFrameNanos = 0L
@@ -182,6 +183,7 @@ class GameViewModel(
 
   fun onAppVisible() {
     visible = true
+    sounds.muted = !soundOn
     updateMusic()
   }
 

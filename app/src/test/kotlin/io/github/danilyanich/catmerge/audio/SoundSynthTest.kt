@@ -82,10 +82,9 @@ class SoundSynthTest {
   }
 
   @Test
-  fun biggerCatsMeowLowerAndEveryRateStaysPlayable() {
-    val rates = CatTier.entries.map(::meowRate)
+  fun biggerCatsLandLowerAndEveryThumpRateStaysPlayable() {
+    val rates = CatTier.entries.map(::thumpRate)
     rates.zipWithNext().forEach { (smaller, bigger) -> assertTrue(bigger < smaller) }
     assertTrue(rates.all { it in 0.5f..2f })
-    assertTrue(CatTier.entries.map(::thumpRate).all { it in 0.5f..2f })
   }
 }

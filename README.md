@@ -6,6 +6,7 @@ The player drops a cat into a box. When two equal cats touch, they merge into th
 The child drew all 11 cats. The game redraws each cat in Kotlin, down to the
 uneven ears, pencil strokes, and gaps in the crayon. Each cat has eight expressions.
 The cardboard box, cushion, buttons, and handwritten scores use the same pencil and crayon strokes.
+Each cat has its own recorded voice. The golden cat has a second meow for strokes.
 
 This is a family project: no ads, no network access, no analytics, and no permissions.
 
@@ -75,6 +76,8 @@ The Gradle wrapper downloads Gradle itself, so a separate Gradle install is not 
 | List the Compose previews | `android preview list :app` |
 | Render a preview to PNG | `android preview render --fqn=<preview name> --output=<folder> :app` |
 | See the 11 drawings, expressions, and animations | `python3 scripts/render-art.py`, then open `build/previews/index.html` |
+| Hear the 12 local meows with the cat animations | After the art render, run `python3 scripts/render-meows.py` with the four recordings in `docs/meows/`, then open `build/previews/meows.html` |
+| Rebuild the 12 game clips from the [local recordings](CREDITS.md#sounds) | `python3 scripts/render-meows.py --game` |
 | Render every screen at every size | `python3 scripts/render-layouts.py`, then open `scripts/layouts.html` |
 | [Measure frame times and memory](docs/MANUAL.md#frame-times-and-memory) while playing | `python3 scripts/profile-frames.py <adb-serial>` |
 
@@ -131,7 +134,7 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | `app/src/main/assets/cats.bin` | The [first-frame layers](docs/MANUAL.md#the-cats) for all 88 expressions |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/audio/` | Synthesized effects and music, breed voices, and Android playback |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/data/` | Best score, sound settings, collection, and the saved game |
-| `app/src/main/res/raw/` | Six meow recordings (sources in `CREDITS.md`) |
+| `app/src/main/res/raw/` | 11 cat voices and the golden cat's petting meow |
 | `app/src/test/kotlin/` | JVM unit tests |
 | `gradle/libs.versions.toml` | Versions of the plugins and libraries |
 | `docs/MANUAL.md` | The manual: a walkthrough of the code, the tools, and everyday tasks |
@@ -139,7 +142,7 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | [`docs/PLAN-DRAWINGS.md`](docs/PLAN-DRAWINGS.md) | The drawing order and the location of each cat on the four sheets |
 | [`docs/PLAN-UI.md`](docs/PLAN-UI.md) | The hand-drawn interface, its previews, and its checks |
 | `docs/screenshots/` | The screenshots in this README: the tablet renders of `scripts/render-layouts.py`, 600 pixels wide |
-| `scripts/` | The documentation link check, the art showcase, and the layout renders with their rule checks and viewer |
+| `scripts/` | The documentation link check, the art showcase, the meow gallery and game clips, and the layout renders with their rule checks and viewer |
 | `captures/layouts/` | The layout renders of every commit; Git ignores this folder |
 
 ## Technical notes
@@ -150,6 +153,5 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 
 ## License
 
-The code is under the [MIT License](LICENSE). The authors released the six meow recordings
-under CC0 1.0 or placed them in the public domain. The libraries keep their own licenses.
-The [credits](CREDITS.md) list the sources.
+The code is under the [MIT License](LICENSE). The libraries keep their own licenses.
+The [credits](CREDITS.md) describe the original drawings and recordings.

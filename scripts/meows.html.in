@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meow gallery · Cat Merge</title>
+<style>
+  :root {
+    --ink: #412e28;
+    --muted: #765d4e;
+    --paper: #fff5e4;
+    --accent: #b94132;
+    --gap: clamp(10px, 1.6vw, 20px);
+    scroll-padding-block: 112px 20px;
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0; color: var(--ink);
+    font: 16px/1.3 ui-rounded, "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
+    background: #f3e7d4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%2375533b' opacity='.085' filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");
+  }
+  button, label { cursor: pointer; touch-action: manipulation; font: inherit; color: inherit }
+  :focus-visible { outline: 3px solid #30669c; outline-offset: 4px }
+  .wrap { width: min(1072px, 100% - var(--gap) * 2); margin: auto }
+  header {
+    position: sticky; top: 0; z-index: 1;
+    background: var(--paper); border-bottom: 1px solid #d6bea0;
+  }
+  header .wrap, .brand, .controls, label, #all { display: flex; align-items: center }
+  header .wrap { justify-content: space-between; gap: 12px; padding: 18px 0 }
+  .brand { gap: 15px }
+  .paw { width: 50px; fill: var(--accent); transform: rotate(-15deg) }
+  .kicker { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--muted); text-transform: uppercase }
+  h1 { font-size: 34px; letter-spacing: -.04em; line-height: 1.15; margin: 3px 0 0 }
+  .controls { gap: 25px }
+  label { min-height: 48px; gap: 9px; font-size: 15px; font-weight: 600; white-space: nowrap }
+  #match {
+    appearance: none; margin: 0; padding: 3px; width: 42px; border-radius: 40px;
+    background: #897a6f; cursor: pointer;
+  }
+  #match::before { content: ""; display: block; width: 18px; height: 18px; background: white; border-radius: 50% }
+  #match:checked { background: #32725c }
+  #match:checked::before { transform: translateX(18px) }
+  #all {
+    border: 0; border-radius: 30px; background: var(--accent); color: white; font-weight: 750;
+    min-width: 144px; min-height: 48px; justify-content: center; gap: 10px;
+    box-shadow: 0 3px #8a3128;
+  }
+  #all:active { transform: translateY(2px); box-shadow: 0 1px #8a3128 }
+  main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); padding: var(--gap) 0 }
+  .voice {
+    position: relative; display: flex; flex-direction: column; align-items: center;
+    background: var(--paper); padding: 5px 16px 14px; border-radius: 21px;
+    border: 1px solid #d9c3a6; box-shadow: 0 3px 0 #75543617, 0 5px 14px #7554360a;
+  }
+  .voice[aria-pressed=true] { border-color: var(--color); box-shadow: 0 0 0 2px var(--color) }
+  .level {
+    position: absolute; top: 14px; left: 14px; width: 29px; line-height: 25px;
+    font-weight: 800; font-size: 15px; color: var(--color); transform: rotate(-6deg);
+    border: 2px solid; border-radius: 51% 47% 54% 46% / 46% 52% 48% 54%;
+  }
+  .cat {
+    width: clamp(112px, 14vh, 144px); aspect-ratio: 8/9;
+    background: url(data:image/png;base64,@SHEET@) 100% var(--row) / 1700% 1100% no-repeat;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .voice[aria-pressed=true] .cat { animation: pet .64s steps(16) }
+    @keyframes pet { from { background-position-x: 0% } to { background-position-x: 100% } }
+  }
+  .voice strong { font-size: 19px; line-height: 1.25; letter-spacing: -.02em }
+  .details, .sound { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
+  .details { margin-top: 3px }
+  .sound { display: flex; align-items: center; width: 100%; gap: 10px; margin-top: 13px; font-weight: 600 }
+  .disc { display: grid; place-items: center; background: var(--color); color: white; width: 36px; height: 36px; border-radius: 50% }
+  .icon { width: 14px; height: 16px; background: currentColor; clip-path: polygon(12% 0, 100% 50%, 12% 100%) }
+  [aria-pressed=true] .icon { clip-path: none; border-radius: 2px; height: 14px }
+  .wave { flex: 1; min-width: 0; height: 32px; stroke: var(--color); stroke-width: 2.4; stroke-linecap: round }
+  .wave path:first-child { opacity: .48 }
+  .wave path:last-child { clip-path: inset(0 calc(100% - var(--played, 0%)) 0 0) }
+  @media (hover: hover) {
+    .voice:hover { border-color: var(--color) }
+    .voice:hover .disc, #all:hover { filter: brightness(1.12) }
+  }
+  @media (min-width: 921px) and (max-height: 960px) {
+    :root { --gap: 14px }
+    header .wrap { padding: 12px 0 }
+    .voice { padding-block: 1px 12px }
+    .cat { width: clamp(94px, 29vh - 133px, 138px) }
+    .sound { margin-top: 9px }
+  }
+  @media (max-width: 920px) { main { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+  @media (max-width: 700px) {
+    main { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    header .wrap { padding: 10px 0; flex-wrap: wrap; gap: 6px }
+    .brand { gap: 9px }
+    .paw { width: 37px }
+    .kicker { font-size: 10px }
+    h1 { font-size: 25px }
+    .controls { gap: 12px }
+    label { font-size: 14px }
+    #all { min-width: 120px; font-size: 15px }
+  }
+  @media (max-width: 550px) {
+    :root { scroll-padding-top: 133px }
+    .controls { width: 100%; justify-content: space-between }
+    .voice { padding: 7px 10px 11px; border-radius: 16px }
+    .level { top: 8px; left: 8px; font-size: 13px; width: 24px; line-height: 20px }
+    .cat { width: min(108px, 28vw) }
+    .voice strong { font-size: clamp(15px, 4.3vw, 18px) }
+    .details, .sound { font-size: 11px }
+    .sound { gap: 7px; margin-top: 10px }
+    .disc { width: 32px; height: 32px }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg class="paw" viewBox="0 0 56 56" aria-hidden="true">
+        <ellipse cx="8" cy="21" rx="6" ry="9" transform="rotate(-25 8 21)"/>
+        <ellipse cx="21" cy="11" rx="6" ry="9"/><ellipse cx="36" cy="11" rx="6" ry="9"/>
+        <ellipse cx="48" cy="22" rx="6" ry="9" transform="rotate(25 48 22)"/>
+        <path d="M28 23C19 23 17 30 12 35C4 44 11 55 21 51Q28 48 35 51C46 55 52 43 44 35C39 30 37 23 28 23Z"/>
+      </svg>
+      <div>
+        <div class="kicker">Cat Merge · 11 cats · 12 meows</div>
+        <h1>Meow gallery</h1>
+      </div>
+    </div>
+    <div class="controls">
+      <label><input id="match" type="checkbox" role="switch" checked>Match volume</label>
+      <button id="all" aria-pressed="false"><span class="icon"></span><span>Play all</span></button>
+    </div>
+  </div>
+</header>
+<p class="wrap" role="alert" hidden>Audio playback failed. Open this file in a browser that supports Web Audio.</p>
+<main class="wrap" aria-label="Cat voices, from smallest to largest"></main>
+<script>
+  const clips = @CLIPS@;
+  const colors = ['#9b6800', '#b84867', '#795b98', '#b45019', '#305e91', '#b84867',
+                  '#415c93', '#99603b', '#b13c2a', '#b45628', '#8e521a', '#814622'];
+  const all = document.querySelector('#all');
+  const match = document.querySelector('#match');
+  const error = document.querySelector('[role=alert]');
+
+  // The page carries only the trimmed, mono PCM. It works directly from a file URL.
+  function decode(pcm) {
+    const bytes = new DataView(Uint8Array.from(atob(pcm), c => c.charCodeAt(0)).buffer);
+    const buffer = new AudioBuffer({length: bytes.byteLength / 2, sampleRate: @RATE@, numberOfChannels: 1});
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = bytes.getInt16(i * 2, true) / 32768;
+    return buffer;
+  }
+
+  function waveform(samples) {
+    const peaks = Array(40).fill(0);
+    samples.forEach((value, i) => {
+      const bin = Math.floor(i * peaks.length / samples.length);
+      peaks[bin] = Math.max(peaks[bin], Math.abs(value));
+    });
+    const peak = Math.max(...peaks);
+    return peaks.map((value, i) => {
+      const height = Math.max(1, Math.round(14 * Math.sqrt(value / peak)));
+      return `M${i * 4 + 2} ${16 - height}v${2 * height}`;
+    }).join('');
+  }
+
+  function addVoice(clip, index) {
+    clip.buffer = decode(clip.pcm);
+    const path = waveform(clip.buffer.getChannelData(0));
+    const button = document.createElement('button');
+    button.className = 'voice';
+    button.setAttribute('aria-pressed', 'false');
+    button.style.setProperty('--color', colors[index]);
+    button.style.setProperty('--row', `${(clip.level - 1) * 10}%`);
+    button.title = `meaw-${clip.recording}.m4a · Take ${clip.take}`;
+    button.innerHTML = `
+      <span class="level">${clip.level}</span>
+      <span class="cat"></span>
+      <strong>${clip.name}</strong>
+      <span class="details">${clip.pitch.toLocaleString('en')} Hz &nbsp;·&nbsp; ${clip.recording.toUpperCase()} #${clip.take}</span>
+      <span class="sound">
+        <span class="disc"><span class="icon"></span></span>
+        <svg class="wave" viewBox="0 0 160 32" preserveAspectRatio="none" aria-hidden="true">
+          <path d="${path}"/><path d="${path}"/>
+        </svg>
+        <span>${clip.buffer.duration.toFixed(1)} s</span>
+      </span>`;
+    button.onclick = () => current?.clip === clip ? stop() : play(index);
+    document.querySelector('main').append(button);
+    clip.button = button;
+  }
+
+  let audio, current, frame, next;
+  const volume = clip => match.checked ? clip.gain : 1;
+  match.onchange = () => {
+    if (current) current.gain.gain.setTargetAtTime(volume(current.clip), audio.currentTime, .01);
+  };
+
+  function stop() {
+    clearTimeout(next);
+    cancelAnimationFrame(frame);
+    if (!current) return;
+    const {source, gain, clip} = current;
+    source.onended = null;
+    gain.gain.setTargetAtTime(0, audio.currentTime, .003);
+    source.stop(audio.currentTime + .015);
+    clip.button.setAttribute('aria-pressed', 'false');
+    clip.button.style.removeProperty('--played');
+    current = null;
+    all.setAttribute('aria-pressed', 'false');
+    all.lastElementChild.textContent = 'Play all';
+  }
+
+  function play(index, sequence = false) {
+    stop();
+    audio ??= new AudioContext();
+    audio.resume().catch(() => { stop(); error.hidden = false });
+    const clip = clips[index];
+    const source = audio.createBufferSource();
+    const gain = audio.createGain();
+    source.buffer = clip.buffer;
+    gain.gain.value = volume(clip);
+    source.connect(gain).connect(audio.destination);
+    current = {clip, source, gain, sequence};
+    clip.button.setAttribute('aria-pressed', 'true');
+    if (sequence) {
+      all.setAttribute('aria-pressed', 'true');
+      all.lastElementChild.textContent = `Stop ${index + 1}/${clips.length}`;
+      clip.button.scrollIntoView({block: 'nearest'});
+    }
+    const start = audio.currentTime;
+    function progress() {
+      const fraction = Math.min(1, (audio.currentTime - start) / clip.buffer.duration);
+      clip.button.style.setProperty('--played', `${fraction * 100}%`);
+      if (fraction < 1) frame = requestAnimationFrame(progress);
+    }
+    source.onended = () => {
+      if (sequence && index + 1 < clips.length) next = setTimeout(() => play(index + 1, true), 380);
+      else stop();
+    };
+    source.start(start);
+    progress();
+  }
+
+  all.onclick = () => current?.sequence ? stop() : play(0, true);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') stop() });
+  window.addEventListener('pagehide', stop);
+  if (window.AudioContext && window.AudioBuffer) clips.forEach(addVoice);
+  else { error.hidden = false; all.disabled = true }
+</script>
+</body>
+</html>

@@ -21,17 +21,30 @@ internal class SoundPlayer(context: Context) : SoundOutput {
       )
       .build()
 
+  init {
+    pool.setOnLoadCompleteListener { _, id, status ->
+      if (status != 0) Log.w(TAG, "Sound $id failed to load: $status")
+    }
+  }
+
   private val meows = Meow.entries.associateWith { voice ->
     val resource = when (voice) {
-      Meow.Soft -> R.raw.meow_soft
-      Meow.Young -> R.raw.meow_young
-      Meow.Bright -> R.raw.meow_bright
-      Meow.Chirp -> R.raw.meow_chirp
-      Meow.Plea -> R.raw.meow_plea
-      Meow.Siamese -> R.raw.meow_siamese
+      Meow.YellowKitten -> R.raw.meow_yellow_kitten
+      Meow.PinkKitten -> R.raw.meow_pink_kitten
+      Meow.LavenderKitten -> R.raw.meow_lavender_kitten
+      Meow.Ginger -> R.raw.meow_ginger
+      Meow.Golden -> R.raw.meow_golden
+      Meow.GoldenPetting -> R.raw.meow_golden_petting
+      Meow.Blue -> R.raw.meow_blue
+      Meow.Calico -> R.raw.meow_calico
+      Meow.Red -> R.raw.meow_red
+      Meow.Swirl -> R.raw.meow_swirl
+      Meow.Tiger -> R.raw.meow_tiger
+      Meow.Lion -> R.raw.meow_lion
     }
     pool.load(context, resource, 1)
   }
+  private var meowStream = 0
   private val synth = mutableMapOf<SynthSound, Int>()
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private val player = MusicPlayer()
@@ -41,9 +54,6 @@ internal class SoundPlayer(context: Context) : SoundOutput {
   }
 
   init {
-    pool.setOnLoadCompleteListener { _, id, status ->
-      if (status != 0) Log.w(TAG, "Sound $id failed to load: $status")
-    }
     scope.launch(Dispatchers.IO) {
       @Suppress("DEPRECATION")
       val updated = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
@@ -63,8 +73,15 @@ internal class SoundPlayer(context: Context) : SoundOutput {
     }
   }
 
-  override fun meow(voice: Meow, volume: Float, rate: Float) {
-    pool.play(meows.getValue(voice), volume, volume, 1, 0, rate)
+  override fun meow(voice: Meow, volume: Float) {
+    // Keep a single voice above the pops. Each recording already has its own pitch.
+    stopMeow()
+    meowStream = pool.play(meows.getValue(voice), volume, volume, 1, 0, 1f)
+  }
+
+  override fun stopMeow() {
+    if (meowStream != 0) pool.stop(meowStream)
+    meowStream = 0
   }
 
   override fun play(sound: SynthSound, volume: Float, rate: Float) {
