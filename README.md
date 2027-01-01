@@ -76,6 +76,7 @@ The Gradle wrapper downloads Gradle itself, so a separate Gradle install is not 
 | Render a preview to PNG | `android preview render --fqn=<preview name> --output=<folder> :app` |
 | See the 11 drawings, expressions, and animations | `python3 scripts/render-art.py`, then open `build/previews/index.html` |
 | Render every screen at every size | `python3 scripts/render-layouts.py`, then open `scripts/layouts.html` |
+| [Measure frame times and memory](docs/MANUAL.md#frame-times-and-memory) while playing | `python3 scripts/profile-frames.py <adb-serial>` |
 
 ## Install on the tablet
 
@@ -127,6 +128,7 @@ The [manual](docs/MANUAL.md#12-everyday-tasks) describes how to publish a releas
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/gallery/` | The collection grid, portraits, and petting reactions |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/` | Reusable pencil, graphite, and crayon strokes |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/` | The 11 vector drawings, their expressions, and the sprite cache |
+| `app/src/main/assets/cats.bin` | The [first-frame layers](docs/MANUAL.md#the-cats) for all 88 expressions |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/audio/` | Synthesized effects and music, breed voices, and Android playback |
 | `app/src/main/kotlin/io/github/danilyanich/catmerge/data/` | Best score, sound settings, collection, and the saved game |
 | `app/src/main/res/raw/` | Six meow recordings (sources in `CREDITS.md`) |

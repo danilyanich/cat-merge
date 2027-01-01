@@ -97,7 +97,7 @@ The Kotlin sources live under
 | [`ui/menu/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/menu/) | `MenuScreen`, `MenuLayout` | The menu and the cushion | Yes |
 | [`ui/gallery/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/gallery/) | `GalleryScreen`, `GalleryLayout`, `CatPortrait`, `Petting` | The collection and interactive portraits | Yes |
 | [`ui/drawing/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/) | `PencilSketch`, `Paper` | Vector strokes, shading, paper grain, cached prints, and sheets | Yes |
-| [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatDrawing`, `PencilCats`, `StripedCats`, `LinkedCats`, `CrayonCats`, `Lion`, `CatPainter`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings, expressions, and previews | Yes |
+| [`ui/art/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/) | `CatDrawing`, `PencilCats`, `StripedCats`, `LinkedCats`, `CrayonCats`, `Lion`, `CatPainter`, `FirstCats`, `CatSprites`, `CatGallery`, `LauncherIconPreview` | The cat drawings, expressions, and previews | Yes |
 | [`ui/theme/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/theme/) | `Color`, `Sizes` | Colors and sizes | Yes |
 | [`ui/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/) | `LayoutPreviews` | Every screen at every size, for the layout renders | Compose previews only |
 | [`audio/`](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/) | `GameSounds`, `SoundDirector`, `Voices`, `SoundPlayer`, `SoundCache`, `SoundSynth`, `MusicSynth`, `MusicPlayer` | Sound | `SoundPlayer` and `MusicPlayer` |
@@ -153,7 +153,8 @@ A good reading order:
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt),
    [themes.xml](../app/src/main/res/values/themes.xml)
 
-2. `setContent` shows `GameScreen`. `ScoreNumber` draws the score with handwritten digits.
+2. A worker builds the paper grain and decodes the [first-frame artwork](#the-cats) while
+   `setContent` sets up the game. The system launch screen stays visible until the menu can draw.
 
    Code: [MainActivity.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/MainActivity.kt)
 
@@ -168,7 +169,7 @@ A good reading order:
    Code: [SoundPlayer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/audio/SoundPlayer.kt)
 
 5. The view model restores the saved game, if one exists, and applies the sound setting. The screen
-   starts as `Menu`.
+   starts as `Menu`. `ScoreNumber` draws the score with handwritten digits.
 
    Code: [GameViewModel.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameViewModel.kt)
 
@@ -180,8 +181,8 @@ A good reading order:
 In this example, the tablet runs at 90 Hz. The player touches the screen, moves the finger, and
 lifts it. The cat lands on an equal cat, and the two cats merge.
 
-**Step 1: the frame loop runs.** During play, `GameScreen` calls `GameViewModel.onFrame` on
-every display frame. The pause and game-over screens target about 30 stage frames per second.
+**Step 1: the frame loop runs.** `GameScreen` calls `GameViewModel.onFrame` on every display
+frame of the stage. Pause and game over stop the physics. The animation clock keeps running.
 Idle portraits wake at eye changes. A touch starts continuous frames until the reaction ends.
 The restart button animates only while armed.
 
@@ -394,8 +395,9 @@ positions and contacts. JBox2D 2.2.1.1 is a pure-Java version of Box2D.
 - **Sleep.** Box2D stops simulating a body that rests. When a body disappears in a merge, Box2D
   wakes every body that touched it, so a cat on top falls down. A test guards this behavior
   ([JBox2dPhysics.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt)).
-- **Touching pairs.** `touchingPairs` walks the world's contact list and returns the cat ids of
-  every pair that touches
+- **Touching pairs.** `forEachTouchingPair` visits the contacts in Box2D order. The engine
+  saves only equal-tier pairs in a reusable list. It removes the bodies after the walk so
+  the contact list stays valid. If two pairs share a cat, then the first pair wins
   ([JBox2dPhysics.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysics.kt)).
 
 ## 7. Drawing
@@ -480,7 +482,7 @@ The screen has four layers, from back to front:
 
 | Layer | Code | Redraws |
 |---|---|---|
-| The room and the box | `roomAndBox` ([RoomRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/RoomRenderer.kt)) | Only when the layout changes |
+| The room and the box | `roomAndBox` ([RoomRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/RoomRenderer.kt)) | When the layout changes or its prints arrive |
 | The stage: dropper, cats, yarn line, particles | `drawStage` ([StageRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt)), `drawYarnLine` ([RoomRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/RoomRenderer.kt)) | Every frame |
 | The HUD: score, best score, next cat, pause button | `Hud`, `NextBubble` ([GameScreen.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/GameScreen.kt)) | The bubble reads the frame to follow the refill. The other parts redraw when their values change. |
 | The overlay: the pause card or the game-over card | `CardTransition`, `PauseOverlay`, `GameOverOverlay` ([Overlays.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Overlays.kt)) | When the screen changes or an animation runs |
@@ -491,16 +493,24 @@ The [interface plan](PLAN-UI.md) connects the marks in the cat drawings to the r
 [Paper.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/drawing/Paper.kt) uses
 `PencilSketch` to print each drawing at its measured size. The wallpaper repeats three faint
 dots on the same paper grain as the cats. Each gallery sheet has its own uneven outline.
-The locked portraits use the cat shapes as masks for graphite shading.
+The worker prints each sheet separately. A locked portrait uses the cat shape as a mask for
+graphite shading. The worker puts the shaded silhouette directly on the sheet. It releases
+the mask and the graphite patch. Each locked tile keeps only the sheet. Each tile has its
+own drawing layer, so a blink or a touch updates only that tile.
 
 The box has separate prints for its two sides, its base, and the floorboards. The inner edges
 follow the collision walls and floor. `StagePaths` uses the same coordinates for the pile clip,
-the aiming guide, and the yarn. The warning adds a red thread and a pulsing glow. The cushion,
-buttons, and rays move with their pencil marks, so the grain stays still on each moving piece.
+the aiming guide, and the yarn. The warning adds a red thread and a pulsing glow. If play
+starts before the prints are ready, then simple shapes show the box, yarn, and guide at
+the same positions.
 
 `ButtonPrints` keeps one print for each picture and pixel size in the current window.
 During play, a worker prepares the pause controls at the sizes that the card will use.
-The first tap can open the card even if the worker has not finished.
+If a tap comes first, then a small bitmap shows the button's outline and colors immediately.
+`printBase` uses a drawing width of at most 128 pixels for each button, the cushion, and the
+rays behind a new record. This keeps the GPU from allocating large temporary buffers for
+the paths. The worker adds the pencil texture at the requested size. The grain moves with
+each piece.
 
 ### The cats
 
@@ -535,15 +545,27 @@ uses the original eyes and mouth for the resting face. Each expression uses the 
 size of those features. For example, the golden cat opens its mouth by stretching the nested
 blue triangles together.
 
-[CatSprites.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt)
-keeps one size per level in each cache. The stage, next bubble, menu, and gallery have separate
-caches. The menu starts background work on the gallery and the game. A worker prints the cats
-at the sizes that `GameViewport` and the gallery grid supply. Only the UI thread reads or updates
-the caches. If a cat appears before its print is ready, then the UI thread draws it immediately
-and keeps that print. A layout change discards the old caches.
+[FirstCats.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/FirstCats.kt)
+reads [cats.bin](../app/src/main/assets/cats.bin) once per activity. This pack contains 253
+cropped, lossless WebP layers at a radius of 48 pixels. The 11 cats share the pack across
+screens. It covers all 88 expressions and needs 1,237,252 bytes of decoded pixels. A blink
+changes the eyes. It does not need another copy of the body.
 
-Each ear turns about its own root. The cache adds the small eye and mouth layers when a face
-first appears. The grain moves with each layer. Locked portraits tint the same drawing.
+[CatSprites.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/art/CatSprites.kt)
+uses the same layer order for the pack and for the Kotlin drawings. Each ear turns about its
+own root. The grain moves with the layer. The renderer scales the starter layers to the exact
+radius until the larger or smaller prints are ready. The collision circle never changes.
+
+One worker at a time prints at the measured size, up to a radius of 384 pixels. The UI thread
+publishes a complete set in one step. A draw, a first blink, or a new merge never waits for a
+cat drawing or prints one. The stage prepares every expression through the next possible
+merge. The next bubble needs only the resting face. A pettable portrait needs four faces.
+The discovery button and the victory portrait need only the smile. The standalone previews
+print directly from the paths, so the render time cannot affect a screenshot.
+
+The menu and the game share the stage prints. A restart releases the large tiers that the new
+round does not yet need. Opening the gallery releases the stage prints. Leaving the gallery
+releases its sheets and portraits. The menu keeps its large portrait only while it is visible.
 
 [StageRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/StageRenderer.kt)
 draws the ears, mane, and loose strokes of the whole pile first. It then draws the bodies
@@ -609,8 +631,9 @@ new best score sets off 70 pieces of falling confetti (`celebrate`,
 [Particles.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/Particles.kt)).
 `drawEffects`
 ([EffectsRenderer.kt](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/EffectsRenderer.kt))
-draws every particle and the white flash. Each small crayon stamp has one cached print per
-color. Floating points use the same digits as the score, with a paper outline over the fur.
+draws every particle and the white flash. A worker prepares one print per stamp and color.
+If a particle appears first, then it uses the same outline until the print arrives.
+Floating points use the same digits as the score, with a paper outline over the fur.
 
 [`MergeChain`](../app/src/main/kotlin/io/github/danilyanich/catmerge/ui/game/MergeChain.kt)
 starts at zero. Each merge less than 600 ms after the previous one adds a step, up to five.
@@ -887,7 +910,7 @@ also protects everybody who installs the game from a GitHub release. Back up
 ## 11. Tests
 
 The JVM tests live in [`app/src/test/kotlin/`](../app/src/test/kotlin/). A normal run executes
-126 tests and skips two optional reports.
+127 tests and skips two optional reports.
 
 | Suite | Tests | What it checks |
 |---|---|---|
@@ -901,7 +924,7 @@ The JVM tests live in [`app/src/test/kotlin/`](../app/src/test/kotlin/). A norma
 | `BalanceReportTest` | 2 + 2 optional reports | Serial and parallel runs agree for the balance report and the dropper report |
 | [`SoundDirectorTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/audio/SoundDirectorTest.kt) | 8 | Breed voices, adjacent repeats, petting, buttons, chains, event cues, meow timing, muting, and cache replacement |
 | [`CatTierTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/CatTierTest.kt) | 5 | 11 levels, growth, the merge chain, two lions fit side by side, the 5 cats the dropper hands out |
-| [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 17 | Drops, landings, the tower fix, aim limits, merges, chains, lions, warning delay and grace, fixed steps, guide, restart, seeds |
+| [`GameEngineTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/GameEngineTest.kt) | 18 | Drops, landings, the tower fix, aim limits, merges, simultaneous contacts, chains, lions, warning delay and grace, fixed steps, guide, restart, seeds |
 | [`JBox2dPhysicsTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/JBox2dPhysicsTest.kt) | 2 | A sleeping cat falls when the cats below it vanish; touching pairs |
 | [`PhysicsStressTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/PhysicsStressTest.kt) | 1 | 60 random drops stay in the box, merge, settle, and do not sink into each other |
 | [`DropperTest`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/DropperTest.kt) | 8 | Independent picks follow the shares; a zero share never comes up; every fairness keeps the mix and cuts repeats; counters; the aid's matches, crowding, and fallback; a restart resets the counters; the first contact |
@@ -916,8 +939,77 @@ The simulations use fixed seeds.
 [`TestHelpers.kt`](../app/src/test/kotlin/io/github/danilyanich/catmerge/game/TestHelpers.kt) adds
 `advance` and `advanceUntil`, which run physics steps without a screen.
 
-The project has no instrumented tests on the device. The previews, the layout renders, and manual
-checks on the tablet cover the screen.
+The debug build includes a [pixel check for every expression](#12-everyday-tasks).
+The previews, the layout renders, and manual checks on a device cover the screen.
+
+### Frame times and memory
+
+Open the game on the target device. Run [profile-frames.py](../scripts/profile-frames.py)
+with the device's adb serial. Play during the recording. Use `--debug` for Cat Merge (dev).
+
+```sh
+python3 scripts/profile-frames.py emulator-5556 --seconds 15
+```
+
+The script resets the frame counters for the running game. It samples `dumpsys gfxinfo`
+twice a second because Android keeps only a short history. It counts each completed frame
+once. Compare the sample count with the rendered count to check coverage.
+
+`DrawStart` to `SyncQueued` measures the drawing work on the UI thread. `Vsync` to
+`SyncQueued` also includes input, animation and layout. Android counts missed deadlines
+and slow bitmap uploads over the whole recording. A short draw can still miss a deadline
+if the GPU finishes late. The memory figures are snapshots at the end. Total PSS includes
+the app's share of shared pages. Android reports the GPU cache separately.
+
+**Release comparison with [1.4](https://github.com/danilyanich/cat-merge/releases/tag/v1.4).**
+One API 35 emulator used two CPU cores, 1,536 MiB of RAM, host graphics, and a 60 Hz
+display. The phone used 720 × 1280 pixels at 320 dpi. The tablet used 1600 × 2560 pixels
+at 272 dpi. These measurements compare builds on the same emulator. A physical phone
+can have different CPU and GPU speeds.
+
+| Measurement | Phone 1.4 | Phone with layers | Tablet 1.4 | Tablet with layers |
+|---|---:|---:|---:|---:|
+| Launch after clearing app data, median (ms) | 887 | 338 | 1,073 | 373 |
+| Open the gallery immediately, slowest draw (ms) | 933.88 | 4.69 | 1,597.43 | 14.38 |
+| Start play immediately, slowest draw (ms) | 190.22 | 6.63 | 428.04 | 13.01 |
+| Pet the menu cat, slowest draw (ms) | 14.96 | 0.79 | 30.13 | 0.48 |
+| Open a saved pile, slowest draw (ms) | 333.80 | 14.13 | 810.63 | 29.55 |
+| 16 drops, draw p95 (ms) | 0.43 | 0.36 | 0.58 | 0.35 |
+| 16 drops, draw p99 (ms) | 4.47 | 1.13 | 6.25 | 0.91 |
+| 16 drops, slowest draw (ms) | 23.80 | 4.10 | 28.12 | 7.14 |
+| 16 drops, longest UI work before sync (ms) | 25.57 | 6.26 | 31.68 | 9.50 |
+| 16 drops, missed deadlines / rendered frames | 1 / 689 | 1 / 689 | 2 / 688 | 1 / 690 |
+| PSS after 16 drops (MiB) | 66.4 | 67.2 | 94.8 | 73.6 |
+| Native heap after 16 drops (MiB) | 22.4 | 18.6 | 51.1 | 31.1 |
+| GPU cache after 16 drops (MiB) | 9.2 | 10.5 | 42.1 | 28.4 |
+| PSS on immediate gallery visits (MiB) | 77.1 | 80.8 | 100.6 | 104.5 |
+| GPU cache on immediate gallery visits (MiB) | 11.3 | 5.0 | 49.9 | 18.0 |
+
+Launch times and immediate visits use the median of three trials. Each visit contributes
+its longest draw. The frame recordings used 16 taps at 660 ms intervals. Each recording
+captured all but one frame. Android counted zero slow bitmap uploads during the four
+recordings. With the new layers, the UI queued each of the two late frames within 1.2 ms.
+The GPU finished 0.24 ms late on the phone and 0.50 ms late on the tablet. A separate
+16-drop run on each build supplied the memory snapshots.
+
+Opening a screen can still miss a deadline. For example, on a return to the tablet gallery,
+11 of 12 frames reached the sync queue within 5 ms, but all 12 finished late. The longest
+delay past the deadline fell from 233.76 ms to 13.08 ms. The gallery updates individual
+tiles as the worker finishes them.
+
+**Repeated visits on the phone.** Each build made six trips from the menu to the locked
+gallery, back to the menu, into play and home again. Each process kept one activity.
+Median gallery PSS rose from 61.0 to 68.5 MiB. The native heap rose from 21.3 to 28.1 MiB.
+The GPU cache fell from 18.7 to 14.7 MiB. The new build used 71.1 MiB PSS on the first
+gallery visit and 68.1 MiB on the sixth. Its six stage visits used 62.8–64.3 MiB PSS.
+
+**Stress test.** A separate phone test used debug builds with an 81-cat saved pile.
+Over five seconds of play, missed deadlines fell from 43 of 263 frames to 2 of 303 frames.
+Android kept timings for the last 119 completed frames of each run. In that sample,
+the 95th percentile of UI work fell from 19.36 to 4.22 ms.
+
+The signed APK in this comparison grew from 1,509,460 to 1,876,401 bytes.
+The compressed artwork accounts for 350,450 bytes of the increase.
 
 ## 12. Everyday tasks
 
@@ -998,6 +1090,26 @@ release key.
 The release must be neither a draft nor a pre-release. Komi Store lists only published releases,
 and Obtainium skips pre-releases by default. `--verify-tag` stops the command if the tag is not on
 GitHub yet.
+
+**Rebuild the first-frame layers after a change to the drawings, expressions, or layer order:**
+
+The debug APK contains [PrintCats](../app/src/debug/kotlin/io/github/danilyanich/catmerge/ui/art/PrintCats.kt).
+It uses the same Android canvas, grain, and path effects as the game. The encoder needs API 30
+or later. The following example uses an API 35 emulator. Set `serial` to the emulator's serial.
+
+```sh
+serial=emulator-5556
+./gradlew :app:assembleDebug
+adb -s "$serial" install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s "$serial" shell am instrument -w io.github.danilyanich.catmerge.debug/io.github.danilyanich.catmerge.ui.art.PrintCats
+adb -s "$serial" exec-out run-as io.github.danilyanich.catmerge.debug cat cache/cats.bin > build/cats.bin
+cmp build/cats.bin app/src/main/assets/cats.bin
+```
+
+The generator reads the result back and compares all 88 expressions pixel by pixel with
+the source drawings. The `cmp` command checks the pack in the project. If the art changed, then
+copy the new file with `cp build/cats.bin app/src/main/assets/cats.bin` and rebuild the APK.
+Keep the pack and its source changes together. The game reads the pack on Android 8 and later.
 
 **Review the drawings and animations:**
 
