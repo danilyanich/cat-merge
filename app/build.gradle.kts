@@ -31,8 +31,8 @@ android {
     minSdk = 26
     // The tablet runs Android 16 (API 36).
     targetSdk = 36
-    versionCode = 6
-    versionName = "1.5"
+    versionCode = 7
+    versionName = "1.6"
   }
 
   signingConfigs {
