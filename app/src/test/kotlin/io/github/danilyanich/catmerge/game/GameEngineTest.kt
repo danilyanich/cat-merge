@@ -109,6 +109,19 @@ class GameEngineTest {
   }
 
   @Test
+  fun aCatInTwoContactsCanOnlyMergeOnceInTheSameStep() {
+    val engine = GameEngine(seed = 4)
+    val r = kitten.radius
+    // The middle kitten touches both neighbors. A separate pair touches at the other wall.
+    for (x in listOf(1f, 1.83f, 2.66f, 8f, 8.83f)) engine.spawn(kitten, x, r)
+    engine.step()
+    assertEquals(1, engine.cats.count { it.tier == kitten })
+    assertEquals(2, engine.cats.count { it.tier == CatTier.WHITE_KITTEN })
+    assertEquals(2 * CatTier.WHITE_KITTEN.points, engine.score)
+    assertEquals(2, engine.drainEvents().filterIsInstance<GameEvent.Merged>().size)
+  }
+
+  @Test
   fun aMergedCatMergesAgainWithAnEqualNeighbor() {
     val engine = GameEngine(GameConfig(), seed = 5)
     val r = kitten.radius

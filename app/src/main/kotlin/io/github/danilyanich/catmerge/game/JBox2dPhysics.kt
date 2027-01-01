@@ -100,18 +100,17 @@ internal class JBox2dPhysics(private val config: GameConfig) {
   /** For tests: whether Box2D still simulates the body or lets it sleep. */
   internal fun isAwake(id: Int): Boolean = bodies.getValue(id).isAwake
 
-  fun touchingPairs(): List<Pair<Int, Int>> {
-    val pairs = ArrayList<Pair<Int, Int>>()
+  /** Visit contacts in Box2D order without allocating pairs. The visitor must not change the world. */
+  inline fun forEachTouchingPair(visit: (Int, Int) -> Unit) {
     var contact = world.contactList
     while (contact != null) {
       if (contact.isTouching) {
         val a = contact.fixtureA.body.userData as? Int
         val b = contact.fixtureB.body.userData as? Int
-        if (a != null && b != null) pairs += a to b
+        if (a != null && b != null) visit(a, b)
       }
       contact = contact.next
     }
-    return pairs
   }
 
   private companion object {

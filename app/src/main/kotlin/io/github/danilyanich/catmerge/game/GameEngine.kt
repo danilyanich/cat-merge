@@ -26,6 +26,7 @@ class GameEngine(
   private val random = Random(seed)
   private val chance = RisingChance(config.fairness.toDouble())
   private val catsById = LinkedHashMap<Int, Cat>()
+  private val mergePairs = ArrayList<Cat>()
   private val events = ArrayList<GameEvent>()
   private val bodyState = BodyState()
   private var nextCatId = 1
@@ -283,18 +284,22 @@ class GameEngine(
   }
 
   private fun processMerges() {
-    val pairs = physics.touchingPairs()
-    if (pairs.isEmpty()) return
-    val consumed = HashSet<Int>()
-    for ((idA, idB) in pairs) {
-      if (idA in consumed || idB in consumed) continue
-      val a = catsById[idA] ?: continue
-      val b = catsById[idB] ?: continue
-      if (a.tier != b.tier) continue
-      consumed += idA
-      consumed += idB
-      merge(a, b)
+    // Removing a body invalidates the contact list. Save only matching contacts, in their
+    // original order. A cat removed by an earlier pair can no longer match another neighbor.
+    physics.forEachTouchingPair { idA, idB ->
+      val a = catsById.getValue(idA)
+      val b = catsById.getValue(idB)
+      if (a.tier == b.tier) {
+        mergePairs.add(a)
+        mergePairs.add(b)
+      }
     }
+    for (i in mergePairs.indices step 2) {
+      val a = mergePairs[i]
+      val b = mergePairs[i + 1]
+      if (a.id in catsById && b.id in catsById) merge(a, b)
+    }
+    mergePairs.clear()
   }
 
   private fun merge(a: Cat, b: Cat) {

@@ -43,7 +43,8 @@ class JBox2dPhysicsTest {
 
     physics.step(config.stepSeconds)
 
-    val pairs = physics.touchingPairs().map { (a, b) -> setOf(a, b) }
+    val pairs = mutableListOf<Set<Int>>()
+    physics.forEachTouchingPair { a, b -> pairs.add(setOf(a, b)) }
     assertEquals(listOf(setOf(1, 2)), pairs)
   }
 }
